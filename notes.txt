@@ -1,0 +1,95 @@
+Randomize songs
+Cloud Saving
+
+########## AI Wrote this Function ########
+function updateSongList() {
+    const songList = document.getElementById('song-list');
+    if (!songList) return;
+    songList.innerHTML = '';
+    for (let i = 0; i < songs.length; i++) {
+        const song = songs[i];
+        if (!song.done) {
+            const songElt = document.createElement('li');
+            songElt.innerText = song.name ? song.name : "Unknown Song";
+            songElt.classList.add('song-item');
+            songElt.songIndex = i;
+            songElt.addEventListener('click', function () {
+                const selectedSong = songs[this.songIndex];
+                const songSource = selectedSong.ref;
+                const currentSongNameElt = document.getElementById('current-song-name');
+                currentSongData = selectedSong;
+                selectedSong.done = true;
+                currentSongNameElt.innerText = selectedSong.name ? selectedSong.name : "None";
+
+                updateSongList();
+                songHistory.push(this.songIndex);
+                if (songHistory.length > 3) {
+                    songHistory.shift();
+                }
+                updateRecentList();
+
+                const audioPlayer = document.getElementById('current-song');
+                audioPlayer.src = songSource;
+                audioPlayer.load();
+                audioPlayer.play();
+                // newSongAnimation();
+            });
+            songElt.addEventListener('mouseover', function (event) {
+                const popup = document.getElementById('popup');
+                popup.innerText = songs[this.songIndex].name;
+                popup.style.left = event.pageX + 'px';
+                popup.style.top = event.pageY + 'px';
+                popup.style.display = 'block';
+            }
+            );
+            document.addEventListener('mouseout', function () {
+                const popup = document.getElementById('popup');
+                popup.style.display = 'none';
+            });
+            songList.appendChild(songElt);
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+songElt.onclick = function () {
+                const selectedSongIndex = this.songIndex;
+                const valueToRemove = selectedSongIndex;
+                const index = songOrder.indexOf(valueToRemove);
+                const selectedSong = songs[selectedSongIndex];
+                const songSource = selectedSong.ref;
+                const currentSongNameElt = document.getElementById('current-song-name');
+
+                songOrder.splice(index, 1);
+                currentSongData = selectedSong;
+                selectedSong.done = true;
+                currentSongNameElt.innerText = selectedSong.name ? selectedSong.name : "None";
+
+                updateSongList();
+
+                const audioPlayer = document.getElementById('current-song');
+                audioPlayer.src = songSource;
+                audioPlayer.load();
+                audioPlayer.play();
+
+                // newSongAnimation();
+            }
+                        songElt.addEventListener('mouseover', function (event) {
+                const popup = document.getElementById('popup');
+                popup.innerText = songs[this.songIndex].name;
+                popup.style.left = event.pageX + 'px';
+                popup.style.top = event.pageY + 'px';
+                popup.style.display = 'block';
+            });
+
+            document.addEventListener('mouseout', function () {
+                const popup = document.getElementById('popup');
+                popup.style.display = 'none';
+            });
