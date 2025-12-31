@@ -22,4 +22,12 @@ function checkConnection() {
             console.log("Disconnected from Firebase Realtime Database.");
         }
     });
+    // Confirm the play/pause button state matches the audio player state
+    const audioPlayer = document.getElementById('current-song');
+    const playPauseButton = document.querySelector('button[onclick="togglePlayPause()"]');
+    if (audioPlayer.paused) {
+        playPauseButton.innerText = "Play";
+    } else {
+        playPauseButton.innerText = "Pause";
+    }
 }

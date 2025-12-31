@@ -53,6 +53,16 @@ button:hover {
     margin: 20px;
 }
 
+#song-container-table {
+    border-spacing: 10px;
+    /* border: 1px solid white; */
+    width: 95%;
+}
+
+#song-container-table td {
+    /* border: 1px solid white; */
+}
+
 /* Current Song data */
 
 #song-container {
@@ -66,13 +76,16 @@ button:hover {
 }
 
 #song-container-main {
-    margin: 10px;
     background-color: #ffe4b5;
     padding: 22px;
     /* background: rgba(15,20,56,0.85); */
     backdrop-filter: blur(16px);
     border-radius: 20px;
     box-shadow: 0 0 40px rgba(0, 255, 209, 0.25);
+}
+
+#song-container-options {
+    width: 100%;
 }
 
 /* Information for aesthetics */

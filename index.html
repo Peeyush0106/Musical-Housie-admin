@@ -22,7 +22,9 @@
 
     <div id="pre-game-elts">
         <button id="create-game-button" class="pre-game-btn" onclick="startGame()" hidden>Create a Game Thread</button>
-        <button id="load-game-button" class="pre-game-btn" onclick="startGame()" hidden><< Resume Game >></button>
+        <button id="load-game-button" class="pre-game-btn" onclick="startGame()" hidden>
+            << Resume Game>>
+        </button>
     </div>
 
     <div id="in-game-elts" hidden>
@@ -31,37 +33,63 @@
         </div>
 
         <div id="song-container">
-            <div id="song-container-main">
-                <h1 id="current-song-name"></h1>
-                <audio id="current-song" controls>
-                    <source id="song-source" src="" type="audio/mpeg">
-                    Your browser does not support the audio element.
-                </audio>
-                <br>
-                <br>
-                <button onclick="togglePlayPause()">Pause</button>
-                <button onclick="playNextSong()">Roll Next</button>
-            </div>
-            <p id="info">Mark the song on your ticket when it plays! 🎵</p>
-
-            <!-- Recent songs gradient box -->
-            <div id="recent-container" class="recent-box" aria-live="polite">
-                <h2>Last 3 songs</h2>
-                <ol id="recent-songs" class="song-list recent-list">
-                    <li id="recent-song-1" class="recent-item">---</li>
-                    <li id="recent-song-2" class="recent-item">---</li>
-                    <li id="recent-song-3" class="recent-item">---</li>
-                </ol>
-            </div>
-
-            <div id="players">
-                <div id="players-dropdown" class="players-dropdown">
-                    <button id="players-toggle" class="players-btn" onclick="togglePlayersList()">👥 Players</button>
-                    <ul id="players-list" class="players-list" hidden></ul>
-                </div>
-            </div>
+            <table id="song-container-table" cellspacing="10" cellpadding="0">
+                <tbody>
+                    <tr>
+                        <td>
+                            <div id="song-container-main">
+                                <h1 id="current-song-name"></h1>
+                                <audio id="current-song" controls>
+                                    <source id="song-source" src="" type="audio/mpeg">
+                                    Your browser does not support the audio element.
+                                </audio>
+                                <table id="song-container-options">
+                                    <tbody>
+                                        <tr>
+                                            <td>
+                                                <button onclick="togglePlayPause()">Pause</button>
+                                            </td>
+                                            <td>
+                                                <button onclick="playNextSong()">Roll Next</button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <p id="info">Mark the song on your ticket when it plays! 🎵</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <!-- Recent songs gradient box -->
+                            <div id="recent-container" class="recent-box" aria-live="polite">
+                                <h2>Last 3 songs</h2>
+                                <ol id="recent-songs" class="song-list recent-list">
+                                    <li id="recent-song-1" class="recent-item">---</li>
+                                    <li id="recent-song-2" class="recent-item">---</li>
+                                    <li id="recent-song-3" class="recent-item">---</li>
+                                </ol>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <div id="players">
+                                <div id="players-dropdown" class="players-dropdown">
+                                    <button id="players-toggle" class="players-btn" onclick="togglePlayersList()">👥
+                                        Players</button>
+                                    <ul id="players-list" class="players-list" hidden></ul>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-
 
         <div id="song-list-div">
             <table cellspacing="10" cellpadding="0">

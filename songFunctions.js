@@ -97,10 +97,7 @@ function playSong(index) {
     const currentSongNameElt = document.getElementById('current-song-name');
     currentSongData = selectedSong;
     currentSongNameElt.innerText = selectedSong.name ? selectedSong.name : "None";
-    const audioPlayer = document.getElementById('current-song');
-    audioPlayer.src = songSource;
-    audioPlayer.load();
-    audioPlayer.play();
+    playAudio(songSource);
     newSongAnimation();
 }
 
@@ -114,6 +111,13 @@ function updateRecentList() {
         var li = document.getElementById("recent-song-" + (songHistory.length - i));
         li.innerText = songName;
     }
+}
+
+function playAudio(songSource) {
+    const audioPlayer = document.getElementById('current-song');
+    audioPlayer.src = songSource;
+    audioPlayer.load();
+    togglePlayPause();
 }
 
 function togglePlayPause() {

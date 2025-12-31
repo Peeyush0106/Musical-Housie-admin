@@ -94,6 +94,7 @@ function promptLoadGame(GameData) {
     loadGameButton.onclick = function () {
         loadGame(GameData);
     }
+    loadGameButton.click();
 }
 
 function createNewGame() {
