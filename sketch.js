@@ -2,7 +2,7 @@ var currentSongData = {};
 var songHistory = [];
 var gameLoaded = false;
 var songOrder;
-var animsDisabled = true;
+var animsDisabled = false;
 var activePlayers = ["Alice", "Bob", "Charlie"];
 var _playersOutsideClickHandler = null;
 

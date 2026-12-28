@@ -1,0 +1,52 @@
+.recent-box {
+    margin: 12px auto;
+    padding: 12px;
+    border-radius: 12px;
+    border: solid white 3px;
+    width: 280px;
+    background: linear-gradient(135deg, #001533 0%, #7a00ff 50%, #ff00ff 100%);
+    color: #fff;
+    box-shadow: 0 6px 18px rgba(122, 0, 255, 0.25);
+    text-align: left;
+    font-weight: 700;
+}
+
+.recent-box h2 {
+    margin: 0 0 8px 0;
+    color: #fff;
+}
+
+.recent-list {
+    list-style: decimal;
+    padding-left: 30px;
+    margin: 0;
+    font-size: 20px;
+    color: #fff;
+}
+
+.recent-item {
+    margin: 4px 0;
+    opacity: 0.95;
+}
+
+.recent-empty {
+    font-style: italic;
+    opacity: 0.8;
+}
+
+#recent-songs li::marker {
+    color: #ffcc00;
+}
+
+#recent-songs li:hover {
+    color: #ffff66;
+    cursor: pointer;
+}
+
+#recent-songs li:active {
+    color: #ff9900;
+}
+
+#recent-song-1 {
+    color: lime;
+}

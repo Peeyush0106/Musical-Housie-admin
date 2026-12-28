@@ -53,6 +53,17 @@ button:hover {
     margin: 20px;
 }
 
+/* Song title should resize instead of using ellipsis */
+#current-song-name {
+    font-size: 32px;
+    line-height: 1.05;
+    margin: 0;
+    text-align: center;
+    white-space: normal; /* override table's nowrap */
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
 #song-container-table {
     border-spacing: 10px;
     /* border: 1px solid white; */
@@ -193,7 +204,7 @@ td {
 .song-list-item:hover {
     cursor: pointer;
     transform: translateX(6px);
-    background: #961d1d;
+    /* background: #961d1d; */
     background: #96801d;
 }
 
@@ -224,57 +235,4 @@ td {
     font-size: 100px;
     transform: translate (-50%, -50%);
     color: yellow;
-}
-
-.recent-box {
-    margin: 12px auto;
-    padding: 12px;
-    border-radius: 12px;
-    border: solid white 3px;
-    width: 280px;
-    background: linear-gradient(135deg, #001533 0%, #7a00ff 50%, #ff00ff 100%);
-    color: #fff;
-    box-shadow: 0 6px 18px rgba(122, 0, 255, 0.25);
-    text-align: left;
-    font-weight: 700;
-}
-
-.recent-box h2 {
-    margin: 0 0 8px 0;
-    color: #fff;
-}
-
-.recent-list {
-    list-style: decimal;
-    padding-left: 30px;
-    margin: 0;
-    font-size: 20px;
-    color: #fff;
-}
-
-.recent-item {
-    margin: 4px 0;
-    opacity: 0.95;
-}
-
-.recent-empty {
-    font-style: italic;
-    opacity: 0.8;
-}
-
-#recent-songs li::marker {
-    color: #ffcc00;
-}
-
-#recent-songs li:hover {
-    color: #ffff66;
-    cursor: pointer;
-}
-
-#recent-songs li:active {
-    color: #ff9900;
-}
-
-#recent-song-1 {
-    color: lime;
 }

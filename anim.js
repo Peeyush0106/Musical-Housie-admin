@@ -19,8 +19,8 @@ function newSongAnimation() {
 
     var flashColor1 = "red";
     var flashColor2 = "blue";
-    var animTime = 1000;
-    var flashDelay = 150;
+    var animTime = 2000;
+    var flashDelay = 100;
 
     // flash(1, flashColor1, flashColor2, animTime, flashDelay, 0.1);
     flash(2, flashColor1, flashColor2, animTime, flashDelay, 0.4, 0.05);

@@ -12,6 +12,8 @@
     <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-analytics.js"></script>
 
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="audio-styles.css">
+    <link rel="stylesheet" href="recent-list-styles.css">
 
 </head>
 
@@ -39,22 +41,36 @@
                         <td>
                             <div id="song-container-main">
                                 <h1 id="current-song-name"></h1>
-                                <audio id="current-song" controls>
+                                <audio id="current-song" hidden>
                                     <source id="song-source" src="" type="audio/mpeg">
                                     Your browser does not support the audio element.
                                 </audio>
-                                <table id="song-container-options">
-                                    <tbody>
-                                        <tr>
-                                            <td>
-                                                <button onclick="togglePlayPause()">Pause</button>
-                                            </td>
-                                            <td>
-                                                <button onclick="playNextSong()">Roll Next</button>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
+
+                                <!-- Custom audio controls -->
+                                <div id="audio-controls">
+                                    <div class="audio-top">
+                                        <button id="audio-play-pause" onclick="togglePlayPause()" aria-label="Play"
+                                            title="Play"><span class="audio-icon play">▶</span></button>
+
+                                        <div id="audio-progress-wrapper">
+                                            <div id="audio-progress-container" onclick="seekAudio(event)" role="slider"
+                                                aria-label="Audio seek" tabindex="0" aria-valuemin="0" aria-valuemax="0"
+                                                aria-valuenow="0">
+                                                <div id="audio-progress-bar"></div>
+                                                <div id="audio-playhead" aria-hidden="true"></div>
+                                                <div id="audio-tooltip" role="tooltip" aria-hidden="true">0:00</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div id="audio-time">
+                                        <span id="audio-time-elapsed">0:00</span>
+                                        <span class="audio-time-sep">/</span>
+                                        <span id="audio-time-total">-:--</span>
+                                    </div>
+                                </div>
+
+                                <button id="roll-next-track" onclick="playNextSong()">Roll Next</button>
                             </div>
                         </td>
                     </tr>

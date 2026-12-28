@@ -1,0 +1,192 @@
+/* Audio Controls */
+#audio-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 10px 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.audio-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+#audio-progress-wrapper {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+}
+
+#audio-controls button#audio-play-pause {
+    width: 40px; /* fixed square size so button doesn't resize */
+    height: 40px;
+    padding: 0; /* center icon with flex */
+    background: #961d1d;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    flex: 0 0 40px;
+    font-weight: 200%;
+}
+
+/* icon container keeps both symbols centered and equal visual width */
+.audio-icon {
+    display: inline-block;
+    width: 18px;
+    text-align: center;
+    line-height: 1;
+    font-size: 16px;
+}
+
+/* slightly widen pause so it visually matches play triangle */
+.audio-icon.pause {
+    transform: scaleX(1.2);
+    font-weight: 800; /* bolder glyph */
+    font-size: 18px; /* slightly larger for visual weight */
+    letter-spacing: 0.6px;
+    /* subtle multi-shadow to simulate heavier stroke across fonts */
+    text-shadow: 0 0 0.6px rgba(0,0,0,0.35), 0.6px 0 0 rgba(255,255,255,0.04);
+}
+
+/* ensure play icon doesn't get wider than the fixed icon width */
+.audio-icon.play {
+    transform: none;
+}
+
+#audio-progress-container {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    height: 20px; /* container taller to allow playhead to float */
+    background: transparent; /* base is transparent; visible unplayed part is ::before */
+    border-radius: 8px;
+    cursor: pointer;
+    overflow: visible; /* allow tooltip to overflow */
+    touch-action: none;
+}
+
+/* visible thin unplayed strip (centered) */
+#audio-progress-container::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 50%;
+    height: 4px; /* thin visible track */
+    transform: translateY(-50%);
+    /* darker unplayed strip for better contrast */
+    background: linear-gradient(90deg, rgba(0,0,0,0.75), rgba(10,10,10,0.6));
+    border-radius: 4px;
+    pointer-events: none;
+}
+
+#audio-progress-container.dragging {
+    cursor: grabbing;
+}
+
+/* played part is now a thin centered band (not full height) to match a real slider */
+#audio-progress-bar {
+    position: absolute;
+    left: 8px; /* align with visible strip */
+    top: 50%;
+    height: 8px; /* thinner played bar */
+    transform: translateY(-50%);
+    width: 0%;
+    background: linear-gradient(90deg, #ff07ff, #4d7cff); /* amber theme */
+    transition: width 0.08s linear;
+    box-shadow: 0 0 10px rgba(255,193,7,0.08);
+    border-radius: 6px;
+}
+
+/* playhead becomes a small circular thumb that sits on the thin bar */
+#audio-playhead {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    background: #ffffff;
+    border-radius: 50%;
+    left: 0%;
+    transform: translate(-50%, -50%);
+    transition: left 0.08s linear, transform 0.08s ease;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    border: 2px solid rgba(255,255,255,0.06);
+}
+
+/* tooltip shown above the playhead */
+#audio-tooltip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    transform: translateX(-50%);
+    padding: 6px 8px;
+    min-width: 40px;
+    background: rgba(0,0,0,0.85);
+    color: #FFC107; /* amber text to match theme */
+    border-radius: 6px;
+    font-size: 12px;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+}
+
+#audio-tooltip.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(-6px);
+}
+
+/* small pulse animation when seeking */
+@keyframes seekPulse {
+    0% { box-shadow: 0 0 0 rgba(0,255,209,0.12); }
+    60% { box-shadow: 0 0 12px rgba(0,255,209,0.16); }
+    100% { box-shadow: 0 0 0 rgba(0,255,209,0); }
+}
+
+#audio-progress-container.seeking #audio-playhead {
+    animation: seekPulse 320ms ease-out;
+}
+
+#audio-time {
+    width: 100%;
+    text-align: right;
+    color: inherit;
+    font-weight: 700;
+    display: flex;
+    gap: 4px;
+    justify-content: flex-end;
+}
+
+/* Make elapsed, separator and total the requested burgundy color */
+#audio-time-elapsed,
+#audio-time-total {
+    color: #961d1d;
+    font-weight: 700;
+}
+
+.audio-time-sep {
+    color: #961d1d;
+    opacity: 1;
+    font-weight: 700;
+}
+
+#roll-next-track{
+    padding: 10px 20px;
+    background-color: #961d1d;
+    color: white;
+    border: none;
+    cursor: pointer;
+    border-radius: 5px;
+    transition: background-color 0.3s;
+}
