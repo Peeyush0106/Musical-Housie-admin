@@ -23,9 +23,13 @@ function updateSongList(GameData) {
 	if (GameData) {
 		rigidSongOrder = GameData.rigidSongOrder;
 		rigidCurrentSongIndex = GameData.rigidCurrentSongIndex;
-		songs = GameData.songs;
+		// Catalogue comes from /Songs, independently of this game.
 		songOrder = rigidSongOrder.slice(rigidCurrentSongIndex + 1);
 		songHistory = rigidSongOrder.slice(0, rigidCurrentSongIndex + 1);
+		songs.forEach((song) => { song.done = false; });
+		songHistory.forEach((songIndex) => {
+			if (songs[songIndex]) songs[songIndex].done = true;
+		});
 		console.log("GameData loaded:", GameData);
 		console.log("songOrder:", songOrder);
 		while (songHistory.length > 3) {
@@ -96,8 +100,7 @@ function playNextSong() {
 		}
 
 		database.ref("Live_Game/").update({
-			rigidCurrentSongIndex: rigidCurrentSongIndex,
-			songs: songs,
+			rigidCurrentSongIndex: rigidCurrentSongIndex
 		});
 
 		updateSongList();

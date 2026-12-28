@@ -103,8 +103,7 @@ function createNewGame() {
     songOrder = chooseSongOrder();
     database.ref("Live_Game/").set({
         rigidSongOrder: songOrder,
-        rigidCurrentSongIndex: -1,
-        songs: songs
+        rigidCurrentSongIndex: -1
     }).then(() => {
         location.reload();
     });

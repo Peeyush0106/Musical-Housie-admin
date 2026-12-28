@@ -1,43 +1,75 @@
-checkConnection();
-setInterval(checkConnection, 1000);
+// Universal song catalogue and game state are loaded separately.
+let catalogueLoaded = false;
+let connectionListenerAttached = false;
+
+function loadSongCatalogue() {
+    return database.ref("Songs").once("value").then((snapshot) => {
+        if (!snapshot.exists()) {
+            throw new Error("The /Songs catalogue is empty. Upload songs before starting the app.");
+        }
+        const value = snapshot.val();
+        const loadedSongs = Array.isArray(value)
+            ? value
+            : Object.keys(value).sort((a, b) => Number(a) - Number(b)).map((key) => value[key]);
+
+        if (!loadedSongs.length) throw new Error("The /Songs catalogue could not be read.");
+
+        songs = loadedSongs.map((song, index) => ({
+            name: song.name,
+            ref: song.ref,
+            index: Number.isInteger(song.index) ? song.index : index,
+            done: false
+        }));
+        catalogueLoaded = true;
+        return songs;
+    });
+}
+
+function loadActiveGame() {
+    database.ref("Live_Game/").once("value").then((data) => {
+        const gameData = data.val();
+        if (data.exists()) {
+            promptLoadGame(gameData);
+        } else {
+            promptNewGame();
+        }
+    }).catch((error) => {
+        console.error("Could not load Live_Game:", error);
+        alert("Could not load the game. Check your connection and Firebase permissions.");
+    });
+}
 
 function checkConnection() {
-    var connectedRef = firebase.database().ref(".info/connected");
-    connectedRef.on("value", function (snap) {
-        if (snap.val() === true) {
-            if (!gameLoaded) {
-
-                database.ref("Live_Game/").once("value").then(function (data) {
-                    var GameData = data.val();
-                    console.log(GameData);
-                    if (data.exists()) {
-                        console.log("Game thread exists. Loading game data.");
-                        promptLoadGame(GameData);
-                    } else {
-                        promptNewGame();
-                    }
-                });
-            }
+    if (connectionListenerAttached) return;
+    connectionListenerAttached = true;
+    firebase.database().ref(".info/connected").on("value", (snap) => {
+        if (snap.val() !== true || gameLoaded) return;
+        if (!catalogueLoaded) {
+            loadSongCatalogue().then(loadActiveGame).catch((error) => {
+                console.error(error);
+                alert(error.message || "Could not load the song catalogue.");
+            });
         } else {
-            console.log("Disconnected from Firebase Realtime Database.");
+            loadActiveGame();
         }
     });
 }
 
-setInterval(updateAudioProgress, 10);
+checkConnection();
+setInterval(updateAudioProgress, 100);
 
 function updateAudioProgress() {
     const audioPlayer = document.getElementById('current-song');
     const playPauseButton = document.querySelector('button[onclick="togglePlayPause()"]');
-    if (audioPlayer) {
+    if (audioPlayer && playPauseButton) {
         if (audioPlayer.paused) {
-            playPauseButton && (playPauseButton.innerText = "▶" /* Play symbol */);
-            playPauseButton.setAttribute('aria-label', 'Pause');
-            playPauseButton.setAttribute('title', 'Pause');
-        } else {
-            playPauseButton && (playPauseButton.innerText = "| |" /* Pause symbol */);
+            playPauseButton.innerText = "▶";
             playPauseButton.setAttribute('aria-label', 'Play');
             playPauseButton.setAttribute('title', 'Play');
+        } else {
+            playPauseButton.innerText = "| |";
+            playPauseButton.setAttribute('aria-label', 'Pause');
+            playPauseButton.setAttribute('title', 'Pause');
         }
     }
 
@@ -51,35 +83,20 @@ function updateAudioProgress() {
             const progressPercent = (audioPlayer.currentTime / audioPlayer.duration) * 100;
             progressBar.style.width = progressPercent + '%';
             progressBar.setAttribute('aria-valuenow', Math.round(progressPercent));
-
-            // move playhead: align with left offset (8px) and the width of progressBar
             const playhead = document.getElementById('audio-playhead');
-            if (playhead) {
-                // progressPercent is relative to full width; because progressBar left starts at 8px, keep left percentage based on full width
-                playhead.style.left = progressPercent + '%';
-            }
+            if (playhead) playhead.style.left = progressPercent + '%';
 
-            // update total time
             const total = Math.max(0, Math.floor(audioPlayer.duration));
-            const tm = Math.floor(total / 60);
-            const ts = total % 60;
-            const formattedTotal = tm + ':' + (ts < 10 ? '0' + ts : ts);
-            if (totalElt) totalElt.innerText = formattedTotal;
-
-            // update elapsed time
             const elapsed = Math.max(0, Math.floor(audioPlayer.currentTime));
-            const em = Math.floor(elapsed / 60);
-            const es = elapsed % 60;
-            const formattedElapsed = em + ':' + (es < 10 ? '0' + es : es);
+            const formattedTotal = Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0');
+            const formattedElapsed = Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
+            if (totalElt) totalElt.innerText = formattedTotal;
             if (elapsedElt) elapsedElt.innerText = formattedElapsed;
-
-            // update ARIA on container
             progressContainer.setAttribute('aria-valuemin', '0');
-            progressContainer.setAttribute('aria-valuemax', Math.floor(audioPlayer.duration));
-            progressContainer.setAttribute('aria-valuenow', Math.floor(audioPlayer.currentTime));
+            progressContainer.setAttribute('aria-valuemax', total);
+            progressContainer.setAttribute('aria-valuenow', elapsed);
             progressContainer.setAttribute('aria-valuetext', formattedElapsed + ' elapsed of ' + formattedTotal);
         } else {
-            // unknown duration
             progressBar.style.width = '0%';
             if (totalElt) totalElt.innerText = '-:--';
             if (elapsedElt) elapsedElt.innerText = '0:00';
