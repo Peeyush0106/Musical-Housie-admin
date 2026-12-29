@@ -358,3 +358,72 @@ body.counting #title, body.counting .setup-head h1 { visibility: hidden; }
 
 /* offline (printed) tickets: called songs are light green, nothing else is shown */
 .ticket .called { background: #d6f7cf; color: #14331a; }
+
+/* ---------- v7: stacked prize and log cards, unread logs ---------- */
+#qr-card { position: relative; }
+.chev { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#scroll-down .chev { width: 22px; height: 22px; }
+
+/* unread pill, above the down arrow on the game page */
+.new-logs {
+    position: fixed; right: 14px; bottom: 60px; z-index: 6; padding: 7px 14px; border: 0; border-radius: 999px;
+    font-size: 13px; font-weight: 800; color: #1b1000; cursor: pointer;
+    background: linear-gradient(135deg, #ffd54a, #ff9f1a); box-shadow: 0 8px 22px rgba(255, 180, 40, .35);
+}
+.new-logs[hidden] { display: none !important; }
+#roll-next-track:disabled, #admin-next:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+
+/* the prize card and the log card share one stack; the rows animate */
+.inner-card {
+    display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 12px;
+    background: rgba(8, 11, 40, .6); border: 1px solid rgba(139, 92, 255, .22); border-radius: 16px;
+}
+.prize-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.prize-head h2 { margin: 0; }
+#prize-toggle { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 10px; }
+#prize-toggle .chev { transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
+.prize-outer.collapsed #prize-toggle .chev { transform: rotate(180deg); }
+.prize-stack {
+    flex: 1; min-height: 0; display: grid; gap: 12px;
+    grid-template-rows: 1fr 0fr;
+    transition: grid-template-rows .45s cubic-bezier(.2, .8, .2, 1);
+}
+.prize-outer.collapsed .prize-stack { grid-template-rows: 0fr 1fr; }
+.stack-pane {
+    min-height: 0; overflow: hidden; display: flex; flex-direction: column;
+    transition: opacity .3s ease;
+}
+.stack-pane > .inner-card { flex: 1; min-height: 0; }
+#prize-pane { opacity: 1; }
+#log-pane { opacity: 0; }
+.prize-outer.collapsed #prize-pane { opacity: 0; }
+.prize-outer.collapsed #log-pane { opacity: 1; }
+#log-pane h2 { margin: 0; font-size: 16px; }
+#log-scroll { position: relative; flex: 1; min-height: 0; }
+#admin-log { list-style: none; margin: 0; padding: 0 4px 0 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.35; }
+#admin-log li { padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-weight: 600; }
+#admin-log .log-claimed { color: #58f644; }
+#admin-log .log-missed { color: #ff8595; }
+#admin-log .log-ignored { color: #ffd54a; }
+#admin-log .log-could { color: #ff9fe0; }
+#admin-log .log-completed { color: #fff; }
+#admin-log .log-info { color: #a6abd6; }
+#admin-log .log-divider { background: none; text-align: center; color: #ffd54a; font-size: 12px; font-weight: 800; letter-spacing: 1px; padding: 8px 0; }
+
+/* a prize tile can open its pending decisions under it */
+.prize-wrap { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.prize-wrap.open { grid-column: 1 / -1; }
+.prize-options { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: rgba(4, 6, 28, .55); border: 1px solid rgba(139, 92, 255, .25); }
+.option-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; font-size: 13px; }
+.option-row b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.option-row .btn { min-height: 0; padding: 4px 8px; font-size: 12px; }
+
+/* the called-songs list counts from the first song played; the newest is at the top */
+#admin-history li { counter-increment: none; }
+#admin-history li::before { content: attr(data-n); }
+
+/* ---------- pending-tint: a prize waiting for a decision ---------- */
+.prize-tile.pending:not(.won) {
+    color: #fff3a3;
+    border-color: rgba(255, 240, 140, .55);
+}

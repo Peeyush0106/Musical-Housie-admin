@@ -116,6 +116,7 @@ window.addEventListener("load", function () {
 window.addEventListener("resize", fitSongGrid);
 
 function playNextSong() {
+	if (rollBlocked()) return;   // read the new logs before rolling on
 	if (songOrder.length > 0) {
 		rigidCurrentSongIndex++;
 		const selectedSongIndex = songOrder.shift();
@@ -144,6 +145,7 @@ function playNextSong() {
 		}
 		updateRecentList();
 
+		checkCompletions();
 		playSong(selectedSongIndex);
 	} else {
 		alert("The game has ended!");

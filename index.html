@@ -163,7 +163,8 @@
 
         <div id="song-list-div"></div>
 
-        <button id="scroll-down" class="adm arrow" aria-label="Show admin controls" title="Admin controls">↓</button>
+        <button id="new-logs" class="new-logs" hidden></button>
+                <button id="scroll-down" class="adm arrow" aria-label="Show admin controls" title="Admin controls"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 
         <!-- Page 2: admin controls -->
         <div id="admin-page" class="adm" inert>
@@ -177,7 +178,7 @@
                     <span>Tickets left <b id="stat-spare"></b></span>
                     <span>Songs played <b id="stat-played"></b></span>
                 </div>
-                <button id="scroll-up" class="btn primary" aria-label="Back to the game" title="Back to the game">↑ Back to game</button>
+                <button id="scroll-up" class="btn primary" aria-label="Back to the game" title="Back to the game"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>Back to game</button>
             </header>
             <div class="columns">
                 <section class="panel">
@@ -187,9 +188,24 @@
                     </div>
                     <div class="scroll" id="admin-players"></div>
                 </section>
-                <section class="panel">
-                    <h2>Prizes and winners</h2>
-                    <div class="scroll prize-grid" id="admin-prizes"></div>
+                <section class="panel prize-outer" id="prize-outer">
+                    <div class="prize-head">
+                        <h2>Prizes</h2>
+                        <button id="prize-toggle" class="btn ghost small" aria-expanded="true" aria-label="Show log" title="Show log"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+                    </div>
+                    <div class="prize-stack">
+                        <div class="stack-pane" id="prize-pane">
+                            <div class="inner-card">
+                                <div class="scroll prize-grid" id="admin-prizes"></div>
+                            </div>
+                        </div>
+                        <div class="stack-pane" id="log-pane">
+                            <div class="inner-card">
+                                <h2>Log</h2>
+                                <div class="scroll" id="log-scroll"><ol id="admin-log"></ol></div>
+                            </div>
+                        </div>
+                    </div>
                 </section>
                 <section class="panel">
                     <h2>Playback</h2>
@@ -229,6 +245,9 @@
             <p class="muted">For someone without a phone. They get a faceless picture and an offline ticket.</p>
             <label for="add-name">Player name</label>
             <input id="add-name" type="text" maxlength="24" autocomplete="off">
+            <label for="add-manual">Ticket codes (optional)</label>
+            <input id="add-manual" type="text" maxlength="30" autocomplete="off" placeholder="e.g. KQ37, AB12">
+            <p class="muted">Leave blank to hand out spare tickets automatically.</p>
             <fieldset class="tickets-pick">
                 <legend>Number of tickets</legend>
                 <label class="num-pill"><input type="radio" name="add-count" value="1" checked><span>1</span></label>
