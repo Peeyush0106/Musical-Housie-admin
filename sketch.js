@@ -239,6 +239,11 @@ function addPlayerManually(name, count) {
     return database.ref().update(updates).then(() => plan.map((p) => p.data.code));
 }
 
+// Aided players see the colour codes for missed and wrong songs; unaided players see green only
+function setAid(playerId, on) {
+    gameRef().child("players/" + playerId + "/aided").set(on ? true : null).catch(fail);
+}
+
 function removePlayer(playerId) {
     // the player goes; their tickets stay in /Tickets for good
     gameRef().child("players/" + playerId).remove().catch(fail);
@@ -252,6 +257,7 @@ function playerList() {
             name: p.name,
             photo: p.photo || "",
             joinedAt: p.joinedAt || 0,
+            aided: !!p.aided,
             tickets: Object.keys(p.ticketIds || {})
                 .filter((tid) => pool[tid] && pool[tid].cells && !pool[tid].voided)
                 .map((tid) => ({ id: tid, ...pool[tid] }))
@@ -322,6 +328,8 @@ function playerRow(player) {
     });
     if (!n) chips.append(el("small", "", "Receiving ticket…"));
     text.append(el("b", "", player.name), chips);
+    const aid = button(player.aided ? "Aided ✓" : "Aid", player.aided ? "primary small" : "ghost small", () => setAid(player.id, !player.aided));
+    aid.title = player.aided ? "Stop showing colour codes to this player" : "Let this player see the colour codes";
     const add = button("+ Ticket", "ghost small", () => addTicket(player.id));
     add.disabled = n >= MAX_TICKETS;
     add.title = n >= MAX_TICKETS ? `Maximum ${MAX_TICKETS} tickets` : "Add a ticket";
@@ -329,7 +337,7 @@ function playerRow(player) {
         if (confirm(`Remove ${player.name}? Their tickets are kept.`)) removePlayer(player.id);
     });
     remove.title = "Remove player";
-    row.append(avatar(player), text, add, remove);
+    row.append(avatar(player), text, aid, add, remove);
 
     // a click on the row itself opens all of the player's tickets
     row.tabIndex = 0;

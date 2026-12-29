@@ -172,10 +172,10 @@ html::-webkit-scrollbar { display: none; }
 .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; background: #fff; }
 .sw.correct { background: #58f644; }
 .sw.wrong { background: #ff5d73; }
-.sw.missed { background: #fff; box-shadow: inset 0 0 0 3px #ffd54a; }
+.sw.missed { background: #fff3bf; }
 .ticket .correct { background: #58f644; color: #c00; font-weight: 800; }
 .ticket .wrong { background: #ff5d73; color: #fff; font-weight: 800; }
-.ticket .missed { background: #fff; color: #111; box-shadow: inset 0 0 0 3px #ffd54a; }
+.ticket .missed { background: #fff3bf; color: #111; }
 .ticket .blank { font-size: 14px; letter-spacing: 3px; }
 .ticket-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .ticket-head b { font-size: 24px; letter-spacing: 3px; color: #ffd54a; }
@@ -193,3 +193,6 @@ html::-webkit-scrollbar { display: none; }
 .codes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .code-chip { display: inline-block; font-weight: 800; letter-spacing: 3px; color: #ffd54a; background: #0b0e33; border: 1px solid #3b4085; border-radius: 10px; padding: 6px 12px; }
 .code-chip.big { font-size: 28px; padding: 10px 18px; }
+
+/* aid button */
+.adm .btn.primary.small { padding: 6px 10px; font-size: 12px; }

@@ -59,18 +59,18 @@ const atLeast = (need, howMany) => (t, called) => need(t).filter((n) => called.h
 
 const PRIZES = [
     { id: "early5", name: "Early Five", hint: "Any 5 songs", won: atLeast(allSongs, 5) },
-    { id: "line1", name: "1st Line", hint: "Whole top row", won: complete((t) => rowSongs(t, 0)) },
-    { id: "line2", name: "2nd Line", hint: "Whole middle row", won: complete((t) => rowSongs(t, 1)) },
-    { id: "line3", name: "3rd Line", hint: "Whole bottom row", won: complete((t) => rowSongs(t, 2)) },
-    { id: "full", name: "Full House", hint: "All 15 songs", won: complete(allSongs) },
     { id: "laddu", name: "Laddu", hint: "Central song of the 2nd line", won: complete((t) => [laddu(t)]) },
     { id: "corners", name: "Corners", hint: "Ends of the top and bottom rows", won: complete(corners) },
     { id: "star", name: "Star", hint: "4 corners and the laddu", won: complete((t) => [...corners(t), laddu(t)]) },
     { id: "king", name: "King's Corner", hint: "First song of every row", won: complete((t) => [0, 1, 2].map((r) => rowSongs(t, r)[0])) },
     { id: "queen", name: "Queen's Corner", hint: "Last song of every row", won: complete((t) => [0, 1, 2].map((r) => rowSongs(t, r)[4])) },
+    { id: "line1", name: "1st Line", hint: "Whole top row", won: complete((t) => rowSongs(t, 0)) },
+    { id: "line2", name: "2nd Line", hint: "Whole middle row", won: complete((t) => rowSongs(t, 1)) },
+    { id: "line3", name: "3rd Line", hint: "Whole bottom row", won: complete((t) => rowSongs(t, 2)) },
     { id: "breakfast", name: "Breakfast", hint: "All songs in columns 1–3", won: complete((t) => colsSongs(t, 0, 2)) },
     { id: "lunch", name: "Lunch", hint: "All songs in columns 4–6", won: complete((t) => colsSongs(t, 3, 5)) },
     { id: "dinner", name: "Dinner", hint: "All songs in columns 7–9", won: complete((t) => colsSongs(t, 6, 8)) },
+    { id: "full", name: "Full House", hint: "All 15 songs", won: complete(allSongs) },
 ];
 
 // First call at which any ticket completes the pattern, and who holds it.
