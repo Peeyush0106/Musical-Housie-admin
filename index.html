@@ -33,7 +33,7 @@
         </div>
 
         <section id="resume-view" class="panel setup-card" hidden>
-            <h2>A game is already live</h2>
+            <h2>Game in progress</h2>
             <p id="resume-text" class="muted"></p>
             <button id="load-game-button" class="btn primary big">Resume game</button>
             <button id="discard-game-button" class="btn ghost">Discard and set up a new one</button>
@@ -41,25 +41,31 @@
 
         <section id="new-view" class="panel setup-card" hidden>
             <h2>New game</h2>
-            <label for="player-url">Player website address</label>
-            <input id="player-url" type="text" value="192.168.0.99:5501" spellcheck="false">
+            <label for="game-name">Game name <span class="muted">(up to 30 characters)</span></label>
+            <input id="game-name" type="text" maxlength="30" placeholder="e.g. Diwali Housie" autocomplete="off">
             <button id="create-game-button" class="btn primary big">Generate game</button>
         </section>
 
         <div id="lobby-view" class="lobby" hidden>
-            <section class="panel join">
-                <h2>Scan to join</h2>
-                <div class="qr-box" id="lobby-qr"></div>
+            <section class="panel join" id="join-card">
+                <button id="qr-min" class="btn ghost small qr-min" title="Make the QR code smaller">⤡ Minimise</button>
+                <h2 id="lobby-name"></h2>
+                <h3>Scan to join</h3>
+                <div class="qr-box" id="lobby-qr" title="Click to enlarge"></div>
                 <span class="muted">Game code</span>
                 <strong class="code" id="lobby-code"></strong>
-                <small class="muted link" id="lobby-link"></small>
+            </section>
+            <section class="panel prize-panel" id="prize-panel">
+                <div class="prizes-inner">
+                    <h2>Prizes <span class="count" id="lobby-prize-count"></span></h2>
+                    <div class="scroll prize-grid" id="lobby-prizes"></div>
+                </div>
             </section>
             <section class="panel">
-                <h2>Prizes <span class="count" id="lobby-prize-count"></span></h2>
-                <div class="scroll prize-grid" id="lobby-prizes"></div>
-            </section>
-            <section class="panel">
-                <h2>Players <span class="count" id="lobby-player-count"></span></h2>
+                <div class="row between">
+                    <h2>Players <span class="count" id="lobby-player-count"></span></h2>
+                    <button id="lobby-add-player" class="btn ghost small">+ Add player</button>
+                </div>
                 <div class="scroll" id="lobby-players"></div>
                 <button id="start-game-button" class="btn primary big">Start game</button>
                 <button id="cancel-game-button" class="btn ghost">Cancel game</button>
@@ -151,6 +157,7 @@
             <header class="bar">
                 <h2>Game controls</h2>
                 <div class="stats">
+                    <span>Game <b id="stat-name"></b></span>
                     <span>Code <b id="stat-code"></b></span>
                     <span>Players <b id="stat-players"></b></span>
                     <span>Tickets <b id="stat-tickets"></b></span>
@@ -160,7 +167,10 @@
             </header>
             <div class="columns">
                 <section class="panel">
-                    <h2>Players</h2>
+                    <div class="row between">
+                        <h2>Players</h2>
+                        <button id="add-player-button" class="btn ghost small">+ Add player</button>
+                    </div>
                     <button id="ticket-all-button" class="btn ghost">+1 ticket for everyone</button>
                     <div class="scroll" id="admin-players"></div>
                 </section>
@@ -175,11 +185,6 @@
                         <button id="admin-play" class="btn ghost">Play / pause</button>
                     </div>
                     <label class="check"><input type="checkbox" id="anim-toggle" checked> New song flashing</label>
-                    <label for="admin-url">Player website address</label>
-                    <div class="row">
-                        <input id="admin-url" type="text" spellcheck="false">
-                        <button id="url-save" class="btn ghost">Update QR</button>
-                    </div>
                     <h3>Called songs, newest first</h3>
                     <ol class="scroll" id="admin-history" reversed></ol>
                     <button id="end-game-button" class="btn danger">End game</button>
@@ -188,10 +193,48 @@
         </div>
     </div>
 
+    <div id="qr-overlay" class="adm" hidden>
+        <div class="qr-big-card">
+            <div id="qr-big"></div>
+            <strong id="qr-big-code"></strong>
+            <button id="qr-big-close" class="btn ghost">⤡ Minimise</button>
+        </div>
+    </div>
+
     <dialog id="ticket-dialog" class="adm">
         <h2 id="ticket-owner"></h2>
+        <p class="legend">
+            <span class="sw correct"></span> marked and called
+            <span class="sw wrong"></span> marked, not called yet
+            <span class="sw missed"></span> called, not marked
+        </p>
         <div id="ticket-list"></div>
         <form method="dialog"><button class="btn primary">Close</button></form>
+    </dialog>
+
+    <dialog id="add-dialog" class="adm">
+        <div id="add-ask">
+            <h2>Add a player</h2>
+            <p class="muted">For someone without a working phone. They get a faceless default picture.</p>
+            <label for="add-name">Player name</label>
+            <input id="add-name" type="text" maxlength="24" autocomplete="off">
+            <fieldset class="tickets-pick">
+                <legend>Number of tickets</legend>
+                <label><input type="radio" name="add-count" value="1" checked> 1</label>
+                <label><input type="radio" name="add-count" value="2"> 2</label>
+                <label><input type="radio" name="add-count" value="3"> 3</label>
+            </fieldset>
+            <div class="row">
+                <button id="add-submit" class="btn primary">Register player</button>
+                <button id="add-cancel" class="btn ghost">Cancel</button>
+            </div>
+        </div>
+        <div id="add-done" hidden>
+            <h2>Registered</h2>
+            <p id="add-done-text" class="muted"></p>
+            <div id="add-codes" class="codes"></div>
+            <button id="add-close" class="btn primary">Done</button>
+        </div>
     </dialog>
 
     <div id="popup" class="popup">Hello! I'm a pop-up!</div>

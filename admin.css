@@ -113,6 +113,83 @@ html::-webkit-scrollbar { display: none; }
     .columns .panel { min-height: 360px; }
 }
 
-/* live player tickets */
+/* ---------- v3: flashing, ticket codes, pre-generation, bigger ticket ---------- */
+/* the scroll arrow is hidden while a new song flashes */
+#in-game-elts:has(#animation-container:not([hidden])) #scroll-down { visibility: hidden; }
+
 .player { cursor: pointer; }
-.adm small.ready { color: #58f644; }
+.player:hover { background: #1c2160; }
+.player:focus-visible { outline: 2px solid #00ffd1; outline-offset: -2px; }
+
+.pregen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pregen input { width: 84px; padding: 9px; font-size: 15px; color: #fff; background: #0b0e33; border: 1px solid #3b4085; border-radius: 10px; }
+.spare { margin-left: auto; font-size: 13px; color: #a6abd6; }
+.btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+
+#ticket-dialog { width: min(1280px, 96vw); max-height: 92vh; overflow-y: auto; }
+.ticket-box { margin-top: 16px; }
+.ticket-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.ticket-head b { font-size: 24px; letter-spacing: 3px; color: #ffd54a; }
+.ticket-head span { font-size: 16px; color: #a6abd6; }
+.ticket { gap: 4px; }
+.ticket div { min-height: 78px; font-size: 16px; font-weight: 600; line-height: 1.2; padding: 6px; }
+.ticket .blank { color: rgba(255, 255, 255, .3); font-size: 14px; font-weight: 500; letter-spacing: 3px; }
+
+/* ---------- v4 ---------- */
+#qr-card { cursor: pointer; }
+
+/* pre-game: the prize column folds away while the QR grows */
+.lobby { transition: grid-template-columns .6s ease; }
+.lobby.qr-expanded { grid-template-columns: 2.4fr 0fr 1.2fr; }
+.prize-panel { overflow: hidden; transition: padding .6s ease, border-width .6s ease, opacity .4s ease; }
+.prizes-inner { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; min-width: 260px; }
+.lobby.qr-expanded .prize-panel { padding-left: 0; padding-right: 0; border-width: 0; opacity: 0; }
+.join .qr-box { cursor: zoom-in; transition: width .6s ease; }
+.lobby.qr-expanded .qr-box { width: min(100%, 80vh); }
+.qr-min { display: none; align-self: flex-end; }
+.lobby.qr-expanded .qr-min { display: inline-block; }
+
+/* in-game: full-screen QR */
+#qr-overlay {
+    position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center;
+    background: rgba(1, 3, 50, .96); padding: 16px;
+}
+#qr-overlay[hidden] { display: none !important; }
+.qr-big-card { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+#qr-big { width: min(86vw, 80vh); height: min(86vw, 80vh); padding: 14px; background: #fff; border-radius: 18px; }
+#qr-big svg { display: block; width: 100%; height: 100%; }
+#qr-big-code { font-size: clamp(36px, 8vh, 72px); letter-spacing: 10px; text-indent: 10px; color: #fff; }
+
+/* ticket codes shown under player names */
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.adm .btn.chip { padding: 3px 9px; font-size: 12px; font-weight: 800; letter-spacing: 2px; background: #2b2f7a; border: 1px solid #5a63c4; color: #ffd54a; }
+.player .who { display: flex; flex-direction: column; }
+.player .who b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ticket view: marks */
+#ticket-dialog { width: min(1280px, 96vw); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 0; font-size: 13px; color: #a6abd6; }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; background: #fff; }
+.sw.correct { background: #58f644; }
+.sw.wrong { background: #ff5d73; }
+.sw.missed { background: #fff; box-shadow: inset 0 0 0 3px #ffd54a; }
+.ticket .correct { background: #58f644; color: #c00; font-weight: 800; }
+.ticket .wrong { background: #ff5d73; color: #fff; font-weight: 800; }
+.ticket .missed { background: #fff; color: #111; box-shadow: inset 0 0 0 3px #ffd54a; }
+.ticket .blank { font-size: 14px; letter-spacing: 3px; }
+.ticket-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.ticket-head b { font-size: 24px; letter-spacing: 3px; color: #ffd54a; }
+.ticket-head > span { font-size: 15px; color: #a6abd6; margin-right: auto; }
+.ticket-head .row { gap: 6px; }
+
+/* add player dialog */
+#add-dialog { width: min(440px, 94vw); border: 1px solid #3b4085; border-radius: 16px; background: #151945; padding: 22px; }
+#add-dialog::backdrop { background: rgba(0, 0, 0, .7); }
+#add-dialog > div { display: flex; flex-direction: column; gap: 12px; }
+.tickets-pick { border: 0; padding: 0; margin: 4px 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.tickets-pick legend { font-size: 13px; color: #c9cdf0; margin-bottom: 6px; }
+.tickets-pick label { flex: 1; text-align: center; padding: 10px; border: 1px solid #3b4085; border-radius: 10px; background: #0b0e33; cursor: pointer; color: #fff; }
+.tickets-pick label:has(:checked) { border-color: #8b5cff; background: #221f62; }
+.codes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.code-chip { display: inline-block; font-weight: 800; letter-spacing: 3px; color: #ffd54a; background: #0b0e33; border: 1px solid #3b4085; border-radius: 10px; padding: 6px 12px; }
+.code-chip.big { font-size: 28px; padding: 10px 18px; }
