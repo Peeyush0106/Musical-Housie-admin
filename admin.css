@@ -112,3 +112,7 @@ html::-webkit-scrollbar { display: none; }
     .columns { grid-template-columns: 1fr; overflow-y: auto; }
     .columns .panel { min-height: 360px; }
 }
+
+/* live player tickets */
+.player { cursor: pointer; }
+.adm small.ready { color: #58f644; }

@@ -22,6 +22,10 @@ function promptNewGame() {
 
 function promptLoadGame(data) {
     if (listening) return;
+    if (!data.rigidSongOrder) {
+        gameRef().remove().then(promptNewGame).catch(fail);
+        return;
+    }
     game = data;
     const started = data.status !== "lobby";
     $("resume-text").textContent = started
@@ -94,7 +98,7 @@ function watchGame() {
             gameRef().update({ code: newCode(), playerUrl: $("player-url").value, status: "started" });
             return;
         }
-        giveFirstTickets();
+        serveTicketRequests();
         if (game.status === "lobby") {
             showSetup("lobby-view", "Waiting for players");
         } else if (!gameLoaded) {
@@ -133,28 +137,62 @@ function playerList() {
             name: p.name || "Unnamed",
             photo: p.photo || "",
             joinedAt: p.joinedAt || 0,
-            tickets: Object.values(p.tickets || {}).map((t) => t.cells).filter(Boolean)
+            tickets: Object.keys(p.ticketIds || {})
+                .map((tid) => game.tickets?.[tid]?.cells)
+                .filter(Boolean)
         }))
         // skip leftovers without a name (e.g. a player removed mid-write)
         .filter((p) => game.players[p.id].name)
         .sort((a, b) => a.joinedAt - b.joinedAt);
 }
 
-// The player app only registers the player; the admin app hands out tickets
-function giveFirstTickets() {
-    playerList().forEach((p) => {
-        if (p.tickets.length || ticketPending.has(p.id)) return;
-        ticketPending.add(p.id);
-        const ref = gameRef().child(`players/${p.id}/tickets`);
-        const ticket = { cells: makeTicket(songs.length) };
-        ref.transaction((current) => (current ? undefined : { first: ticket }))
+// Players ask for a ticket under /ticketRequests/<ticketId>; serve each one
+function serveTicketRequests() {
+    Object.entries(game.ticketRequests || {}).forEach(([ticketId, request]) => {
+        if (ticketPending.has(ticketId)) return;
+        const playerId = request && request.playerId;
+        const player = game.players?.[playerId];
+        const requestRef = gameRef().child("ticketRequests/" + ticketId);
+        if (!player?.name || !player.ticketIds?.[ticketId]) {
+            requestRef.remove().catch(fail);
+            return;
+        }
+        ticketPending.add(ticketId);
+        const ticket = {
+            playerId,
+            cells: makeTicket(songs.length),
+            createdAt: firebase.database.ServerValue.TIMESTAMP
+        };
+        // never overwrite a ticket that already exists
+        gameRef().child("tickets/" + ticketId)
+            .transaction((current) => (current ? undefined : ticket))
+            .then(() => requestRef.remove())
             .catch(fail)
-            .finally(() => ticketPending.delete(p.id));
+            .finally(() => ticketPending.delete(ticketId));
     });
 }
 
 function addTicket(playerId) {
-    gameRef().child(`players/${playerId}/tickets`).push({ cells: makeTicket(songs.length) }).catch(fail);
+    const ticketId = gameRef().child("tickets").push().key;
+    gameRef().update({
+        [`tickets/${ticketId}`]: {
+            playerId,
+            cells: makeTicket(songs.length),
+            createdAt: firebase.database.ServerValue.TIMESTAMP
+        },
+        [`players/${playerId}/ticketIds/${ticketId}`]: true
+    }).catch(fail);
+}
+
+function removePlayer(playerId) {
+    const player = game.players?.[playerId];
+    if (!player) return;
+    const changes = { [`players/${playerId}`]: null };
+    Object.keys(player.ticketIds || {}).forEach((ticketId) => {
+        changes[`tickets/${ticketId}`] = null;
+        changes[`ticketRequests/${ticketId}`] = null;
+    });
+    gameRef().update(changes).catch(fail);
 }
 
 /* ---------- drawing the admin UI ---------- */
@@ -208,22 +246,25 @@ function prizeToggle(prize) {
     return label;
 }
 
-function playerRow(player, controls) {
+function playerRow(player) {
     const row = el("div", "player");
-    const text = el("span", "who");
     const n = player.tickets.length;
-    text.append(el("b", "", player.name), el("small", "", n ? `${n} ticket${n > 1 ? "s" : ""}` : "Getting a ticket…"));
-    row.append(avatar(player), text);
-    if (controls) {
-        row.append(
-            button("View", "ghost small", () => showTickets(player.id)),
-            button("+ Ticket", "ghost small", () => addTicket(player.id)),
-            button("✕", "ghost small", () => {
-                if (confirm(`Remove ${player.name}?`)) gameRef().child("players/" + player.id).remove();
-            })
-        );
-        row.lastChild.title = "Remove player";
-    }
+    const text = el("span", "who");
+    text.append(
+        el("b", "", player.name),
+        el("small", n ? "ready" : "", n ? `Ready · ${n} ticket${n > 1 ? "s" : ""}` : "Receiving ticket…")
+    );
+    const remove = button("✕", "ghost small", () => {
+        if (confirm(`Remove ${player.name}?`)) removePlayer(player.id);
+    });
+    remove.title = "Remove player";
+    row.append(avatar(player), text, button("+ Ticket", "ghost small", () => addTicket(player.id)), remove);
+
+    // clicking anywhere else on the row opens the live ticket
+    row.tabIndex = 0;
+    row.title = "Show ticket";
+    row.onclick = (e) => { if (!e.target.closest("button")) showTickets(player.id); };
+    row.onkeydown = (e) => { if (e.key === "Enter" && e.target === row) showTickets(player.id); };
     return row;
 }
 
@@ -236,6 +277,7 @@ function fill(id, nodes, emptyText) {
 
 function render() {
     if (!game || !game.code) return;
+    drawOpenTicket();
     const players = playerList();
     const link = joinUrl();
     const chosen = PRIZES.filter((p) => game.prizes && game.prizes[p.id]);
@@ -247,7 +289,7 @@ function render() {
         $("lobby-player-count").textContent = players.length;
         $("lobby-prize-count").textContent = chosen.length;
         fill("lobby-prizes", PRIZES.map(prizeToggle));
-        fill("lobby-players", players.map((p) => playerRow(p, true)), "No one yet. Ask everyone to scan the code.");
+        fill("lobby-players", players.map((p) => playerRow(p)), "No one yet. Ask everyone to scan the code.");
         return;
     }
 
@@ -264,7 +306,7 @@ function render() {
     $("stat-played").textContent = `${called.length} / ${songs.length}`;
     if (document.activeElement !== $("admin-url")) $("admin-url").value = game.playerUrl;
 
-    fill("admin-players", players.map((p) => playerRow(p, true)), "No players yet.");
+    fill("admin-players", players.map((p) => playerRow(p)), "No players yet.");
 
     fill("admin-prizes", PRIZES.map((prize) => {
         const box = el("div", "prize-row");
@@ -284,18 +326,35 @@ function render() {
         "Nothing played yet.");
 }
 
+let openTicketPlayer = null;
+
 function showTickets(playerId) {
-    const player = playerList().find((p) => p.id === playerId);
-    if (!player) return;
+    openTicketPlayer = playerId;
+    drawOpenTicket();
+    if (openTicketPlayer && !$("ticket-dialog").open) $("ticket-dialog").showModal();
+}
+
+// redrawn on every change, so the open ticket stays live
+function drawOpenTicket() {
+    if (!openTicketPlayer) return;
+    const player = playerList().find((p) => p.id === openTicketPlayer);
+    if (!player) {
+        openTicketPlayer = null;
+        $("ticket-dialog").close();
+        return;
+    }
     const called = new Set(calledSongs());
     $("ticket-owner").textContent = player.name;
     fill("ticket-list", player.tickets.map((cells) => {
+        const box = el("div");
+        const songsOnTicket = cells.filter((n) => n >= 0);
+        const hits = songsOnTicket.filter((n) => called.has(n)).length;
         const grid = el("div", "ticket");
         cells.forEach((n) => grid.append(
             el("div", n < 0 ? "blank" : called.has(n) ? "hit" : "", n < 0 ? "" : songs[n]?.name || "?")));
-        return grid;
-    }), "No ticket yet.");
-    $("ticket-dialog").showModal();
+        box.append(el("p", "muted", `${hits} of ${songsOnTicket.length} songs played`), grid);
+        return box;
+    }), "Receiving ticket…");
 }
 
 /* ---------- two pages, one screen ---------- */
@@ -390,6 +449,7 @@ $("url-save").onclick = () => {
     }
     gameRef().update({ playerUrl }).catch(fail);
 };
+$("ticket-dialog").addEventListener("close", () => (openTicketPlayer = null));
 $("scroll-down").onclick = () => showPage(true);
 $("scroll-up").onclick = () => showPage(false);
 
