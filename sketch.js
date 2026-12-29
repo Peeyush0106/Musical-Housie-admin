@@ -1,10 +1,11 @@
 var songOrder;
 var gameLoaded = false;
-var animsDisabled = false;
+var animsDisabled = false;   // used by anim.js
 
 const MAX_TICKETS = 3;
 const MAX_GAME_NAME = 30;
 const MAX_PLAYER_NAME = 24;
+const MAX_GENERATE = 200;
 const DEFAULT_PRIZES = { line1: true, line2: true, line3: true, full: true };
 // faceless default picture for players added by the admin
 const FACELESS = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -18,14 +19,23 @@ const gameRef = () => database.ref("Live_Game");
 const ticketsRef = () => database.ref("Tickets");
 const serverTime = () => firebase.database.ServerValue.TIMESTAMP;
 
-let game = null;               // /Live_Game
-let pool = {};                 // /Tickets: every ticket ever made, kept for good
+// /Tickets has three fields:
+//   unassigned  spare tickets, not yet used in any game
+//   assigned    tickets in the current game (online or offline)
+//   used        history: tickets from past games, never handed out again
+const bucket = (name) => (pool[name] || {});
+const unassignedPool = () => bucket("unassigned");
+const assignedPool = () => bucket("assigned");
+
+let game = null;
+let pool = {};
 let listening = false;
 let onPageTwo = false;
 let openView = null;           // { playerId, ticketId | null } for the ticket dialog
+let countingDown = false;
 const claimed = new Set();     // tickets handed out, before the pool catches up
 const served = new Set();      // ticket requests already being handled
-const codesInUse = new Set();  // ticket codes, so no two tickets share one
+const codesInUse = new Set();  // every ticket code ever made
 
 const gameName = (g) => (g && g.name) || "Musical Housie";
 
@@ -36,7 +46,7 @@ function promptNewGame() {
     showSetup("new-view", "Set up a new game");
 }
 
-// A game still in the lobby goes straight to setup; only a started game asks to resume
+// A game still in the lobby goes straight back to the lobby; only a started game asks to resume
 function promptLoadGame(data) {
     if (listening) return;
     game = data;
@@ -46,8 +56,22 @@ function promptLoadGame(data) {
     showSetup("resume-view", "Welcome back");
 }
 
+// The setup screen has no game listener, so it watches the spare pool on its own
+let spareWatching = false;
+function watchSpares() {
+    if (spareWatching) return;
+    spareWatching = true;
+    ticketsRef().child("unassigned").on("value", (snap) => {
+        const n = Object.values(snap.val() || {}).filter((t) => t && t.cells).length;
+        $("unassigned-count").textContent = `${n} unassigned ticket${n === 1 ? "" : "s"} ready`;
+    }, fail);
+}
+
 function showSetup(view, status) {
     ["resume-view", "new-view", "lobby-view"].forEach((id) => ($(id).hidden = id !== view));
+    document.querySelector(".setup-row").hidden = view !== "new-view";
+    if (view === "new-view") watchSpares();
+    $("tickets-card").hidden = view !== "new-view";
     $("setup-status").textContent = status;
 }
 
@@ -58,6 +82,15 @@ function fail(error) {
 
 function newCode() {
     return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+function shuffled(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
 }
 
 /* ---------- game create, watch, start, end ---------- */
@@ -85,9 +118,9 @@ function watchGame() {
     listening = true;
     ticketsRef().on("value", (snap) => {
         pool = snap.val() || {};
-        codesInUse.clear();
-        Object.values(pool).forEach((t) => t && t.code && codesInUse.add(t.code));
+        rebuildCodes();
         serveRequests();
+        $("unassigned-count").textContent = `${Object.keys(unassignedPool()).length} unassigned tickets ready`;
         render();
     }, fail);
     gameRef().on("value", (snap) => {
@@ -106,6 +139,12 @@ function watchGame() {
     }, fail);
 }
 
+function rebuildCodes() {
+    codesInUse.clear();
+    ["used", "assigned", "unassigned"].forEach((name) =>
+        Object.values(bucket(name)).forEach((t) => t && t.code && codesInUse.add(t.code)));
+}
+
 function loadGame(data) {
     gameLoaded = true;
     updateSongList(data);      // also shows the playing screen
@@ -115,27 +154,71 @@ function loadGame(data) {
     fitSidebar();
 }
 
-// Starting clears every pre-game mark, so players begin the game with a clean ticket
-function startGame() {
-    const count = Object.keys(game.players || {}).length;
-    if (!count && !confirm("Nobody has joined yet. Start anyway?")) return;
-    const updates = { "Live_Game/status": "started" };
-    playerList().forEach((p) => p.tickets.forEach((t) => (updates[`Tickets/${t.id}/marks`] = null)));
-    database.ref().update(updates).catch(fail);
+/* ---------- the countdown before the game starts ---------- */
+
+// 3, 2, 1, then "Begin" with the same flash a song uses (flash() from anim.js)
+function playCountdown() {
+    return new Promise((resolve) => {
+        const overlay = $("countdown");
+        const text = $("count-text");
+        const show = (label) => {
+            text.textContent = label;
+            text.classList.remove("pop");
+            void text.offsetWidth;          // restart the animation
+            text.classList.add("pop");
+        };
+        $("pre-game-elts").hidden = true;   // the page behind is the flash's canvas
+        overlay.hidden = false;
+        const steps = ["3", "2", "1"];
+        let i = 0;
+        const tick = () => {
+            if (i < steps.length) {
+                show(steps[i++]);
+                setTimeout(tick, 1000);
+                return;
+            }
+            show("Begin");
+            if (!animsDisabled) flash(2, "red", "blue", 2000, 100, 0.4, 0.05);
+            setTimeout(() => {
+                overlay.hidden = true;
+                document.body.style.backgroundColor = "#010332";
+                resolve();
+            }, 2000);
+        };
+        tick();
+    });
 }
 
-function endGame(question) {
-    if (!confirm(question)) return;
-    gameRef().remove().then(() => location.reload()).catch(fail);
+function startGame() {
+    if (countingDown) return;
+    const count = Object.keys(game.players || {}).length;
+    if (!count && !confirm("Nobody has joined yet. Start anyway?")) return;
+    countingDown = true;
+    $("start-game-button").disabled = true;
+    playCountdown()
+        .then(() => {
+            // pre-game marks are cleared, so the game starts with clean tickets
+            const updates = { "Live_Game/status": "started" };
+            playerList().forEach((p) => p.tickets.forEach((t) => (updates[`Tickets/assigned/${t.id}/marks`] = null)));
+            return database.ref().update(updates);
+        })
+        .catch((e) => {
+            $("pre-game-elts").hidden = false;
+            fail(e);
+        })
+        .finally(() => {
+            countingDown = false;
+            $("start-game-button").disabled = false;
+        });
 }
 
 function calledSongs() {
     return (game.rigidSongOrder || []).slice(0, (game.rigidCurrentSongIndex ?? -1) + 1);
 }
 
-/* ---------- tickets ---------- */
+/* ---------- ticket buckets ---------- */
 
-// Two capital letters then two digits, e.g. KQ37. Unique across all tickets.
+// Two capital letters then two digits, e.g. KQ37. Unique across all tickets, ever.
 function newTicketCode() {
     const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     const pick = (s) => s[Math.floor(Math.random() * s.length)];
@@ -147,34 +230,57 @@ function newTicketCode() {
     return code;
 }
 
-// Plans `count` tickets for a player: spare tickets from the pool first, a new one
-// otherwise. Songs already called are pre-marked, so a mid-game ticket starts with them.
-function planTickets(playerId, count) {
+// Plans tickets for a player: spare tickets from "unassigned" first, new ones if none are left.
+// Songs already called are pre-marked, so a mid-game ticket starts with them.
+function planTickets(playerId, count, type) {
     const called = new Set(calledSongs());
-    const free = Object.entries(pool).filter(([id, t]) => t && t.assigned === false && !t.voided && !claimed.has(id));
+    const free = Object.entries(unassignedPool()).filter(([id, t]) => t && t.cells && !claimed.has(id));
     const out = [];
     for (let i = 0; i < count; i++) {
         let id, t;
         if (free.length) {
             [id, t] = free.shift();
         } else {
-            id = ticketsRef().push().key;
+            id = ticketsRef().child("assigned").push().key;
             t = { code: newTicketCode(), cells: makeTicket(songs.length) };
         }
         claimed.add(id);
         const marks = {};
         t.cells.forEach((n) => { if (n >= 0 && called.has(n)) marks[n] = true; });
-        out.push({ id, data: { code: t.code, cells: t.cells, assigned: playerId, marks, createdAt: serverTime() } });
+        out.push({
+            id,
+            data: { code: t.code, cells: t.cells, type, marks, assignedAt: serverTime() }
+        });
     }
     return out;
 }
 
-function assignTickets(playerId, count) {
+// Moves planned tickets from "unassigned" into "assigned"
+function ticketWrites(plan) {
     const updates = {};
-    planTickets(playerId, count).forEach(({ id, data }) => {
-        updates[`Tickets/${id}`] = data;
-        updates[`Live_Game/players/${playerId}/ticketIds/${id}`] = true;
+    plan.forEach(({ id, data }) => {
+        updates[`Tickets/unassigned/${id}`] = null;
+        updates[`Tickets/assigned/${id}`] = data;
     });
+    return updates;
+}
+
+// Moves tickets out of "assigned" into "used". They are history from now on.
+function retireWrites(ids) {
+    const updates = {};
+    ids.forEach((id) => {
+        const data = assignedPool()[id];
+        if (!data) return;
+        updates[`Tickets/used/${id}`] = { ...data, usedAt: serverTime() };
+        updates[`Tickets/assigned/${id}`] = null;
+    });
+    return updates;
+}
+
+function assignTickets(playerId, count, type) {
+    const plan = planTickets(playerId, count, type);
+    const updates = ticketWrites(plan);
+    plan.forEach(({ id }) => (updates[`Live_Game/players/${playerId}/ticketIds/${id}`] = true));
     return database.ref().update(updates);
 }
 
@@ -192,7 +298,7 @@ function serveRequests() {
             requestRef.remove().catch(fail);
             return;
         }
-        assignTickets(request.playerId, count)
+        assignTickets(request.playerId, count, player.offline ? "offline" : "online")
             .then(() => requestRef.remove())
             .catch((e) => { served.delete(requestId); fail(e); });
     });
@@ -202,51 +308,69 @@ function addTicket(playerId) {
     const player = playerList().find((p) => p.id === playerId);
     if (!player) return;
     if (player.tickets.length >= MAX_TICKETS) return alert(`${player.name} already has ${MAX_TICKETS} tickets.`);
-    assignTickets(playerId, 1).catch(fail);
+    assignTickets(playerId, 1, player.offline ? "offline" : "online").catch(fail);
 }
 
-// Gives a different ticket in place of this one. The old one is voided, never reused.
+// A different ticket in place of this one. The old one goes to "used". Offline tickets cannot be refreshed.
 function replaceTicket(playerId, ticketId) {
-    const [fresh] = planTickets(playerId, 1);
+    const old = assignedPool()[ticketId];
+    if (!old) return;
+    if (old.type === "offline") return alert("Offline tickets cannot be refreshed.");
+    const [fresh] = planTickets(playerId, 1, old.type);
     const updates = {
-        [`Tickets/${ticketId}/voided`]: true,
+        ...retireWrites([ticketId]),
+        ...ticketWrites([fresh]),
         [`Live_Game/players/${playerId}/ticketIds/${ticketId}`]: null,
-        [`Tickets/${fresh.id}`]: fresh.data,
         [`Live_Game/players/${playerId}/ticketIds/${fresh.id}`]: true
     };
-    return database.ref().update(updates).catch(fail);
+    database.ref().update(updates).catch(fail);
 }
 
-// Takes the ticket out of the player's inventory. It stays in /Tickets forever.
+// Takes the ticket out of the player's inventory; it goes to "used"
 function deleteTicket(playerId, ticketId) {
     database.ref().update({
-        [`Tickets/${ticketId}/voided`]: true,
+        ...retireWrites([ticketId]),
         [`Live_Game/players/${playerId}/ticketIds/${ticketId}`]: null
     }).catch(fail);
 }
 
-// Players added by the admin: no phone needed, faceless picture, tickets straight away
-function addPlayerManually(name, count) {
+// Players added by the admin: no phone, faceless picture, an offline ticket straight away
+function addOfflinePlayer(name, count) {
     const playerId = gameRef().child("players").push().key;
-    const plan = planTickets(playerId, count);
-    const updates = {};
+    const plan = planTickets(playerId, count, "offline");
+    const updates = ticketWrites(plan);
     const ticketIds = {};
-    plan.forEach(({ id, data }) => {
-        updates[`Tickets/${id}`] = data;
-        ticketIds[id] = true;
-    });
-    updates[`Live_Game/players/${playerId}`] = { name, photo: FACELESS, joinedAt: serverTime(), ticketIds };
+    plan.forEach(({ id }) => (ticketIds[id] = true));
+    updates[`Live_Game/players/${playerId}`] = {
+        name, photo: FACELESS, joinedAt: serverTime(), ticketIds, offline: true, noDevice: true
+    };
     return database.ref().update(updates).then(() => plan.map((p) => p.data.code));
 }
 
-// Aided players see the colour codes for missed and wrong songs; unaided players see green only
-function setAid(playerId, on) {
-    gameRef().child("players/" + playerId + "/aided").set(on ? true : null).catch(fail);
+// "Play Offline": the player's tickets become offline and the admin prints them
+function setPlayOffline(playerId, on) {
+    const player = playerList().find((p) => p.id === playerId);
+    if (!player) return;
+    const updates = { [`Live_Game/players/${playerId}/offline`]: on ? true : null };
+    player.tickets.forEach((t) => (updates[`Tickets/assigned/${t.id}/type`] = on ? "offline" : "online"));
+    database.ref().update(updates).catch(fail);
 }
 
+// Removing a player discards their tickets into "used"
 function removePlayer(playerId) {
-    // the player goes; their tickets stay in /Tickets for good
-    gameRef().child("players/" + playerId).remove().catch(fail);
+    const player = game.players?.[playerId];
+    const ids = Object.keys(player?.ticketIds || {});
+    database.ref().update({
+        ...retireWrites(ids),
+        [`Live_Game/players/${playerId}`]: null
+    }).catch(fail);
+}
+
+// Ending a game sends every ticket still in play to "used"
+function endGame(question) {
+    if (!confirm(question)) return;
+    const updates = { ...retireWrites(Object.keys(assignedPool())), "Live_Game": null };
+    database.ref().update(updates).then(() => location.reload()).catch(fail);
 }
 
 function playerList() {
@@ -258,11 +382,54 @@ function playerList() {
             photo: p.photo || "",
             joinedAt: p.joinedAt || 0,
             aided: !!p.aided,
+            offline: !!p.offline,
+            noDevice: !!p.noDevice,
             tickets: Object.keys(p.ticketIds || {})
-                .filter((tid) => pool[tid] && pool[tid].cells && !pool[tid].voided)
-                .map((tid) => ({ id: tid, ...pool[tid] }))
+                .filter((tid) => assignedPool()[tid] && assignedPool()[tid].cells)
+                .map((tid) => ({ id: tid, ...assignedPool()[tid] }))
         }))
         .sort((a, b) => a.joinedAt - b.joinedAt);
+}
+
+// Generates the number of spare tickets asked for, then downloads all of them as JSON
+function generateTickets(n) {
+    // Read the pool fresh: the live listener only runs once a game is being watched
+    return ticketsRef().child("unassigned").once("value").then((snap) => {
+        const current = Object.entries(snap.val() || {}).filter(([, t]) => t && t.cells);
+        const updates = {};
+        let kept;
+        if (n < current.length) {
+            const order = shuffled(current);
+            kept = order.slice(0, n);
+            order.slice(n).forEach(([id]) => (updates[`Tickets/unassigned/${id}`] = null));
+        } else {
+            kept = current.slice();
+            for (let i = current.length; i < n; i++) {
+                const id = ticketsRef().child("unassigned").push().key;
+                const data = { code: newTicketCode(), cells: makeTicket(songs.length), createdAt: serverTime() };
+                updates[`Tickets/unassigned/${id}`] = data;
+                kept.push([id, data]);
+            }
+        }
+        const exported = kept.map(([id, t]) => ({ id, code: t.code, cells: t.cells }));
+        return database.ref().update(updates).then(() => exported);
+    });
+}
+
+function downloadJson(tickets) {
+    const payload = {
+        createdAt: new Date().toISOString(),
+        count: tickets.length,
+        tickets
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `unassigned-tickets-${Date.now()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 /* ---------- drawing the admin UI ---------- */
@@ -291,12 +458,12 @@ function avatar(player) {
     return el("span", "avatar", player.name.charAt(0).toUpperCase());
 }
 
-function drawQr(container, text) {
+function drawQr(container, text, margin) {
     if (container.dataset.text === text) return;
     const qr = qrcode(0, "M");
     qr.addData(text);
     qr.make();
-    container.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
+    container.innerHTML = qr.createSvgTag({ cellSize: 4, margin: margin ?? 8, scalable: true });
     container.dataset.text = text;
 }
 
@@ -312,7 +479,7 @@ function prizeToggle(prize) {
     return label;
 }
 
-// one player: name, ticket buttons under it, and the row actions
+// one player: name, ticket codes under it, and the row actions
 function playerRow(player) {
     const row = el("div", "player");
     const n = player.tickets.length;
@@ -323,21 +490,29 @@ function playerRow(player) {
             e.stopPropagation();
             openTickets(player.id, t.id);
         });
-        chip.title = "Show this ticket";
+        chip.title = t.type === "offline" ? "Offline ticket: show it" : "Show this ticket";
         chips.append(chip);
     });
     if (!n) chips.append(el("small", "", "Receiving ticket…"));
     text.append(el("b", "", player.name), chips);
-    const aid = button(player.aided ? "Aided ✓" : "Aid", player.aided ? "primary small" : "ghost small", () => setAid(player.id, !player.aided));
+
+    const aid = button(player.aided ? "Aided ✓" : "Aid", player.aided ? "primary small" : "ghost small",
+        () => gameRef().child("players/" + player.id + "/aided").set(!player.aided ? true : null).catch(fail));
     aid.title = player.aided ? "Stop showing colour codes to this player" : "Let this player see the colour codes";
+
+    const offline = button(player.offline ? "Offline ✓" : "Play Offline", player.offline ? "primary small" : "ghost small",
+        () => setPlayOffline(player.id, !player.offline));
+    offline.disabled = player.noDevice;
+    offline.title = player.noDevice ? "Added offline: no phone" : "Their ticket is printed and handed over";
+
     const add = button("+ Ticket", "ghost small", () => addTicket(player.id));
     add.disabled = n >= MAX_TICKETS;
     add.title = n >= MAX_TICKETS ? `Maximum ${MAX_TICKETS} tickets` : "Add a ticket";
     const remove = button("✕", "ghost small", () => {
-        if (confirm(`Remove ${player.name}? Their tickets are kept.`)) removePlayer(player.id);
+        if (confirm(`Remove ${player.name}? Their tickets go to used.`)) removePlayer(player.id);
     });
     remove.title = "Remove player";
-    row.append(avatar(player), text, aid, add, remove);
+    row.append(avatar(player), text, aid, offline, add, remove);
 
     // a click on the row itself opens all of the player's tickets
     row.tabIndex = 0;
@@ -374,7 +549,7 @@ function render() {
 
     drawQr($("game-qr"), game.code);
     $("game-code").textContent = game.code;
-    if ($("qr-overlay").hidden === false) drawQr($("qr-big"), game.code);
+    if (!$("qr-overlay").hidden) drawQr($("qr-big"), game.code, 4);
 
     const tickets = players.flatMap((p) =>
         p.tickets.map((t) => ({ cells: t.cells, label: `${p.name} (${t.code})` })));
@@ -384,6 +559,7 @@ function render() {
     $("stat-code").textContent = game.code;
     $("stat-players").textContent = players.length;
     $("stat-tickets").textContent = tickets.length;
+    $("stat-spare").textContent = Object.keys(unassignedPool()).length;
     $("stat-played").textContent = `${called.length} / ${songs.length}`;
 
     fill("admin-players", players.map(playerRow), "No players yet.");
@@ -442,15 +618,20 @@ function ticketBox(player, t, called) {
     const head = el("div", "ticket-head");
     const stat = el("span", "", "");
     const actions = el("div", "row");
-    const refresh = button("↻ Refresh", "ghost small", () => {
-        if (confirm(`Give ${player.name} a different ticket instead of ${t.code}?`)) replaceTicket(player.id, t.id);
-    });
-    refresh.title = "Assign a different ticket";
+    if (t.type === "offline") {
+        actions.append(el("span", "tag", "offline"));
+    } else {
+        const refresh = button("↻ Refresh", "ghost small", () => {
+            if (confirm(`Give ${player.name} a different ticket instead of ${t.code}?`)) replaceTicket(player.id, t.id);
+        });
+        refresh.title = "Assign a different ticket";
+        actions.append(refresh);
+    }
     const bin = button("🗑 Delete", "ghost small", () => {
-        if (confirm(`Delete ticket ${t.code} from ${player.name}?`)) deleteTicket(player.id, t.id);
+        if (confirm(`Delete ticket ${t.code} from ${player.name}? It goes to used.`)) deleteTicket(player.id, t.id);
     });
     bin.title = "Remove this ticket from their inventory";
-    actions.append(refresh, bin);
+    actions.append(bin);
     head.append(el("b", "", t.code), stat, actions);
 
     const grid = el("div", "ticket");
@@ -468,7 +649,7 @@ function ticketBox(player, t, called) {
     return box;
 }
 
-/* ---------- add a player ---------- */
+/* ---------- add an offline player ---------- */
 
 function openAddDialog() {
     $("add-name").value = "";
@@ -486,31 +667,33 @@ function submitAdd() {
     const picked = document.querySelector('input[name="add-count"]:checked');
     const count = Math.min(MAX_TICKETS, Math.max(1, Number(picked && picked.value) || 1));
     $("add-submit").disabled = true;
-    addPlayerManually(name, count).then((codes) => {
+    addOfflinePlayer(name, count).then((codes) => {
         $("add-ask").hidden = true;
         $("add-done").hidden = false;
         $("add-done-text").textContent =
-            `${name} is in the game with ${codes.length} ticket${codes.length > 1 ? "s" : ""}. Ticket codes:`;
+            `${name} is in the game with ${codes.length} offline ticket${codes.length > 1 ? "s" : ""}. Ticket codes:`;
         $("add-codes").replaceChildren(...codes.map((c) => el("span", "code-chip big", c)));
     }).catch(fail).finally(() => ($("add-submit").disabled = false));
 }
 
-/* ---------- QR code: enlarge and minimise ---------- */
+/* ---------- QR code: click to enlarge, click again to make smaller ---------- */
 
 // Pre-game: the prize column folds away and the QR grows into its place
-$("lobby-qr").onclick = () => $("lobby-view").classList.add("qr-expanded");
-$("qr-min").onclick = () => $("lobby-view").classList.remove("qr-expanded");
+$("lobby-qr").onclick = () => $("lobby-view").classList.toggle("qr-expanded");
 
 // In-game: full-screen overlay
 function openQrOverlay() {
     if (!game) return;
-    drawQr($("qr-big"), game.code);
+    drawQr($("qr-big"), game.code, 4);
     $("qr-big-code").textContent = game.code;
     $("qr-overlay").hidden = false;
 }
+function closeQrOverlay() {
+    $("qr-overlay").hidden = true;
+}
 $("qr-card").onclick = openQrOverlay;
-$("qr-big-close").onclick = () => ($("qr-overlay").hidden = true);
-$("qr-overlay").onclick = (e) => { if (e.target.id === "qr-overlay") $("qr-overlay").hidden = true; };
+$("qr-big").onclick = closeQrOverlay;
+$("qr-overlay").onclick = (e) => { if (e.target.id === "qr-overlay") closeQrOverlay(); };
 
 /* ---------- two pages, one screen ---------- */
 
@@ -582,17 +765,20 @@ fitSongName = function () {
 /* ---------- wiring ---------- */
 
 $("create-game-button").onclick = createNewGame;
-$("load-game-button").onclick = watchGame;
-$("discard-game-button").onclick = () => {
-    if (!confirm("Discard the live game? Players will be lost. Their tickets stay in the database.")) return;
-    gameRef().remove().then(() => location.reload()).catch(fail);
+$("generate-tickets-button").onclick = () => {
+    const n = Math.floor(Number($("ticket-count").value));
+    if (!(n >= 1 && n <= MAX_GENERATE)) return alert(`Enter a number of tickets from 1 to ${MAX_GENERATE}.`);
+    $("generate-tickets-button").disabled = true;
+    generateTickets(n)
+        .then((tickets) => { downloadJson(tickets); })
+        .catch(fail)
+        .finally(() => ($("generate-tickets-button").disabled = false));
 };
+$("load-game-button").onclick = watchGame;
+$("discard-game-button").onclick = () => endGame("Discard the live game? Players will be lost and their tickets go to used.");
 $("start-game-button").onclick = startGame;
 $("cancel-game-button").onclick = () => endGame("Cancel this game?");
 $("end-game-button").onclick = () => endGame("End the game for everyone? This cannot be undone.");
-$("ticket-all-button").onclick = () => {
-    playerList().filter((p) => p.tickets.length < MAX_TICKETS).forEach((p) => addTicket(p.id));
-};
 $("lobby-add-player").onclick = openAddDialog;
 $("add-player-button").onclick = openAddDialog;
 $("add-submit").onclick = submitAdd;
@@ -604,6 +790,18 @@ $("anim-toggle").onchange = (e) => (animsDisabled = !e.target.checked);
 $("ticket-dialog").addEventListener("close", () => (openView = null));
 $("scroll-down").onclick = () => showPage(true);
 $("scroll-up").onclick = () => showPage(false);
+
+// One mouse-wheel notch moves between the two pages
+let wheelLockUntil = 0;
+window.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaY) < 4) return;
+    if ($("in-game-elts").hidden) return;
+    if ($("ticket-dialog").open || $("add-dialog").open || !$("qr-overlay").hidden || !$("countdown").hidden) return;
+    const now = Date.now();
+    if (now < wheelLockUntil) return;
+    wheelLockUntil = now + 700;
+    showPage(e.deltaY > 0);
+}, { passive: true });
 
 history.scrollRestoration = "manual";
 window.addEventListener("resize", () => {

@@ -196,3 +196,39 @@ html::-webkit-scrollbar { display: none; }
 
 /* aid button */
 .adm .btn.primary.small { padding: 6px 10px; font-size: 12px; }
+
+/* ---------- v5 ---------- */
+/* the QR is always square, and the white is only its quiet zone */
+.qr-box, #qr-big { aspect-ratio: 1 / 1; height: auto; flex: none; }
+.qr-box svg, #qr-big svg { display: block; width: 100%; height: 100%; }
+
+/* maximised pre-game QR: the QR comes first, the name and "Scan to join" go under it */
+.lobby.qr-expanded .join { justify-content: center; }
+.lobby.qr-expanded .qr-box { order: -1; width: min(100%, max(220px, calc(100vh - 370px))); }
+.lobby.qr-expanded .join > h2, .lobby.qr-expanded .join > h3 { order: 1; text-align: center; margin: 0; }
+.lobby.qr-expanded .join > .muted, .lobby.qr-expanded .join > .code { order: 2; }
+
+/* countdown: transparent, so the page flash shows through */
+#countdown { position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center; background: transparent; }
+#countdown[hidden] { display: none !important; }
+#count-text {
+    font-size: clamp(120px, 30vw, 320px); font-weight: 900; line-height: 1; color: #fff;
+    letter-spacing: .04em; text-shadow: 0 0 24px #ff00ff, 0 0 60px #00ffd1, 0 6px 0 rgba(0, 0, 0, .35);
+}
+#count-text.pop { animation: count-pop .9s cubic-bezier(.2, .8, .2, 1) 1; }
+@keyframes count-pop {
+    0% { transform: scale(2.4); opacity: 0; filter: blur(10px); }
+    30% { transform: scale(.92); opacity: 1; filter: blur(0); }
+    60% { transform: scale(1.06); }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+/* small tags */
+.tag { display: inline-block; padding: 3px 8px; border-radius: 8px; background: #3b4085; font-size: 12px; font-weight: 700; color: #ffd54a; text-transform: uppercase; letter-spacing: 1px; }
+.adm .btn.small { padding: 6px 10px; font-size: 12px; }
+#tickets-card { width: min(420px, 100%); margin: auto 0; }
+#tickets-card input[type="number"] { width: 100%; padding: 11px 12px; font-size: 15px; color: #fff; background: #0b0e33; border: 1px solid #3b4085; border-radius: 10px; }
+
+/* setup: spare-ticket and new-game cards side by side */
+.setup-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 24px; width: 100%; }
+.setup-row .setup-card, .setup-row #tickets-card { margin: 0; }
