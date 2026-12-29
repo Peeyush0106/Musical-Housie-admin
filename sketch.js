@@ -168,6 +168,7 @@ function playCountdown() {
             text.classList.add("pop");
         };
         $("pre-game-elts").hidden = true;   // the page behind is the flash's canvas
+        document.body.classList.add("counting");   // hides the title while counting
         overlay.hidden = false;
         const steps = ["3", "2", "1"];
         let i = 0;
@@ -181,6 +182,7 @@ function playCountdown() {
             if (!animsDisabled) flash(2, "red", "blue", 2000, 100, 0.4, 0.05);
             setTimeout(() => {
                 overlay.hidden = true;
+                document.body.classList.remove("counting");
                 document.body.style.backgroundColor = "#010332";
                 resolve();
             }, 2000);
@@ -232,18 +234,17 @@ function newTicketCode() {
 
 // Plans tickets for a player: spare tickets from "unassigned" first, new ones if none are left.
 // Songs already called are pre-marked, so a mid-game ticket starts with them.
+// Spare tickets not yet handed out. Online and offline players both draw from this pool.
+const freeSpares = () => Object.entries(unassignedPool()).filter(([id, t]) => t && t.cells && !claimed.has(id));
+const spareCount = () => freeSpares().length;
+
+// Hands out up to `count` spare tickets. New tickets are never made while spares remain.
 function planTickets(playerId, count, type) {
     const called = new Set(calledSongs());
-    const free = Object.entries(unassignedPool()).filter(([id, t]) => t && t.cells && !claimed.has(id));
+    const free = freeSpares();
     const out = [];
-    for (let i = 0; i < count; i++) {
-        let id, t;
-        if (free.length) {
-            [id, t] = free.shift();
-        } else {
-            id = ticketsRef().child("assigned").push().key;
-            t = { code: newTicketCode(), cells: makeTicket(songs.length) };
-        }
+    for (let i = 0; i < count && free.length; i++) {
+        const [id, t] = free.shift();
         claimed.add(id);
         const marks = {};
         t.cells.forEach((n) => { if (n >= 0 && called.has(n)) marks[n] = true; });
@@ -289,7 +290,6 @@ function serveRequests() {
     if (!game) return;
     Object.entries(game.ticketRequests || {}).forEach(([requestId, request]) => {
         if (served.has(requestId)) return;
-        served.add(requestId);
         const player = game.players?.[request.playerId];
         const requestRef = gameRef().child("ticketRequests/" + requestId);
         const have = Object.keys(player?.ticketIds || {}).length;
@@ -298,8 +298,20 @@ function serveRequests() {
             requestRef.remove().catch(fail);
             return;
         }
-        assignTickets(request.playerId, count, player.offline ? "offline" : "online")
-            .then(() => requestRef.remove())
+        const give = Math.min(count, spareCount());
+        if (give <= 0) return;      // no spares yet: retried on the next change
+        served.add(requestId);
+        const rest = count - give;
+        assignTickets(request.playerId, give, player.offline ? "offline" : "online")
+            .then(() => {
+                if (!rest) return requestRef.remove();
+                // the rest of a partly served request waits as a new request, for spares to come
+                const next = gameRef().child("ticketRequests").push().key;
+                return gameRef().update({
+                    [`ticketRequests/${requestId}`]: null,
+                    [`ticketRequests/${next}`]: { playerId: request.playerId, count: rest, requestedAt: request.requestedAt || serverTime() }
+                });
+            })
             .catch((e) => { served.delete(requestId); fail(e); });
     });
 }
@@ -308,6 +320,7 @@ function addTicket(playerId) {
     const player = playerList().find((p) => p.id === playerId);
     if (!player) return;
     if (player.tickets.length >= MAX_TICKETS) return alert(`${player.name} already has ${MAX_TICKETS} tickets.`);
+    if (!spareCount()) return alert("No spare tickets left. Generate more on the start screen.");
     assignTickets(playerId, 1, player.offline ? "offline" : "online").catch(fail);
 }
 
@@ -317,6 +330,7 @@ function replaceTicket(playerId, ticketId) {
     if (!old) return;
     if (old.type === "offline") return alert("Offline tickets cannot be refreshed.");
     const [fresh] = planTickets(playerId, 1, old.type);
+    if (!fresh) return alert("No spare tickets left to swap in.");
     const updates = {
         ...retireWrites([ticketId]),
         ...ticketWrites([fresh]),
@@ -338,6 +352,10 @@ function deleteTicket(playerId, ticketId) {
 function addOfflinePlayer(name, count) {
     const playerId = gameRef().child("players").push().key;
     const plan = planTickets(playerId, count, "offline");
+    if (plan.length < count) {
+        plan.forEach(({ id }) => claimed.delete(id));
+        return Promise.reject(new Error(`Only ${plan.length} spare ticket${plan.length === 1 ? "" : "s"} left.`));
+    }
     const updates = ticketWrites(plan);
     const ticketIds = {};
     plan.forEach(({ id }) => (ticketIds[id] = true));
@@ -458,25 +476,29 @@ function avatar(player) {
     return el("span", "avatar", player.name.charAt(0).toUpperCase());
 }
 
+// Plain black and white. Version 10 (57 x 57 modules) instead of the smallest code, so the
+// same square holds many more, finer squares. The 6-digit code fits easily.
+const QR_VERSION = 10;
 function drawQr(container, text, margin) {
     if (container.dataset.text === text) return;
-    const qr = qrcode(0, "M");
+    const qr = qrcode(QR_VERSION, "M");
     qr.addData(text);
     qr.make();
     container.innerHTML = qr.createSvgTag({ cellSize: 4, margin: margin ?? 8, scalable: true });
     container.dataset.text = text;
 }
 
-function prizeToggle(prize) {
-    const label = el("label", "prize");
-    const box = el("input");
-    box.type = "checkbox";
-    box.checked = !!(game.prizes && game.prizes[prize.id]);
-    box.onchange = () => gameRef().child("prizes/" + prize.id).set(box.checked || null).catch(fail);
-    const text = el("span");
-    text.append(el("b", "", prize.name), el("small", "", prize.hint));
-    label.append(box, text);
-    return label;
+// A prize as one tile: the whole tile lights up when it is chosen. The description is the hover tooltip.
+function prizeTile(prize, detail) {
+    const on = !!(game.prizes && game.prizes[prize.id]);
+    const tile = el("button", "prize-tile" + (on ? " on" : ""));
+    tile.type = "button";
+    tile.title = prize.hint;
+    tile.setAttribute("aria-pressed", on);
+    tile.append(el("span", "pt-name", prize.name));
+    if (detail) tile.append(el("span", "pt-detail", detail));
+    tile.onclick = () => gameRef().child("prizes/" + prize.id).set(on ? null : true).catch(fail);
+    return tile;
 }
 
 // one player: name, ticket codes under it, and the row actions
@@ -512,7 +534,9 @@ function playerRow(player) {
         if (confirm(`Remove ${player.name}? Their tickets go to used.`)) removePlayer(player.id);
     });
     remove.title = "Remove player";
-    row.append(avatar(player), text, aid, offline, add, remove);
+    const acts = el("span", "acts");
+    acts.append(aid, offline, add, remove);
+    row.append(avatar(player), text, acts);
 
     // a click on the row itself opens all of the player's tickets
     row.tabIndex = 0;
@@ -534,6 +558,7 @@ function render() {
     drawOpenTicket();
 
     const players = playerList();
+    $("lobby-spare").textContent = spareCount();     // shown in the lobby and in-game
     const chosen = PRIZES.filter((p) => game.prizes && game.prizes[p.id]);
     $("lobby-name").textContent = gameName(game);
 
@@ -542,7 +567,7 @@ function render() {
         $("lobby-code").textContent = game.code;
         $("lobby-player-count").textContent = players.length;
         $("lobby-prize-count").textContent = chosen.length;
-        fill("lobby-prizes", PRIZES.map(prizeToggle));
+        fill("lobby-prizes", PRIZES.map((prize) => prizeTile(prize)));
         fill("lobby-players", players.map(playerRow), "No one yet. Ask everyone to scan the code.");
         return;
     }
@@ -559,22 +584,20 @@ function render() {
     $("stat-code").textContent = game.code;
     $("stat-players").textContent = players.length;
     $("stat-tickets").textContent = tickets.length;
-    $("stat-spare").textContent = Object.keys(unassignedPool()).length;
+    $("stat-spare").textContent = spareCount();
     $("stat-played").textContent = `${called.length} / ${songs.length}`;
 
     fill("admin-players", players.map(playerRow), "No players yet.");
 
     fill("admin-prizes", PRIZES.map((prize) => {
-        const box = el("div", "prize-row");
-        box.append(prizeToggle(prize));
-        if (chosen.includes(prize)) {
-            const result = findWinners(prize, tickets, called);
-            box.append(el("p", result ? "winner" : "muted",
-                result
-                    ? `🏆 ${result.winners.map((w) => w.label).join(", ")} — song ${result.call}`
-                    : "Not won yet"));
-        }
-        return box;
+        const on = chosen.includes(prize);
+        const result = on ? findWinners(prize, tickets, called) : null;
+        const detail = !on ? "" : result
+            ? `🏆 ${result.winners.map((w) => w.label).join(", ")} · song ${result.call}`
+            : "Not won yet";
+        const tile = prizeTile(prize, detail);
+        if (result) tile.classList.add("won");
+        return tile;
     }));
 
     fill("admin-history",
@@ -635,16 +658,20 @@ function ticketBox(player, t, called) {
     head.append(el("b", "", t.code), stat, actions);
 
     const grid = el("div", "ticket");
+    const offline = t.type === "offline";
     t.cells.forEach((n) => {
         if (n < 0) return grid.append(el("div", "blank", t.code));
         const isMarked = !!marks[n], isCalled = called.has(n);
         let cls = "";
-        if (isMarked && isCalled) { cls = "correct"; correct++; }
+        if (offline) {
+            // a printed ticket: we cannot see what was marked, so every called song is just light green
+            if (isCalled) cls = "called";
+        } else if (isMarked && isCalled) { cls = "correct"; correct++; }
         else if (isMarked) { cls = "wrong"; wrong++; }
         else if (isCalled) { cls = "missed"; missed++; }
         grid.append(el("div", cls, songs[n] ? songs[n].name : "?"));
     });
-    stat.textContent = `${correct} correct · ${wrong} wrong · ${missed} missed`;
+    if (!offline) stat.textContent = `${correct} correct · ${wrong} wrong · ${missed} missed`;
     box.append(head, grid);
     return box;
 }

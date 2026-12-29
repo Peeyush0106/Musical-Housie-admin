@@ -188,8 +188,8 @@ html::-webkit-scrollbar { display: none; }
 #add-dialog > div { display: flex; flex-direction: column; gap: 12px; }
 .tickets-pick { border: 0; padding: 0; margin: 4px 0; display: flex; gap: 8px; flex-wrap: wrap; }
 .tickets-pick legend { font-size: 13px; color: #c9cdf0; margin-bottom: 6px; }
-.tickets-pick label { flex: 1; text-align: center; padding: 10px; border: 1px solid #3b4085; border-radius: 10px; background: #0b0e33; cursor: pointer; color: #fff; }
-.tickets-pick label:has(:checked) { border-color: #8b5cff; background: #221f62; }
+.tickets-pick label:not(.num-pill) { flex: 1; text-align: center; padding: 10px; border: 1px solid #3b4085; border-radius: 10px; background: #0b0e33; cursor: pointer; color: #fff; }
+.tickets-pick label:not(.num-pill):has(:checked) { border-color: #8b5cff; background: #221f62; }
 .codes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .code-chip { display: inline-block; font-weight: 800; letter-spacing: 3px; color: #ffd54a; background: #0b0e33; border: 1px solid #3b4085; border-radius: 10px; padding: 6px 12px; }
 .code-chip.big { font-size: 28px; padding: 10px 18px; }
@@ -232,3 +232,129 @@ html::-webkit-scrollbar { display: none; }
 /* setup: spare-ticket and new-game cards side by side */
 .setup-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 24px; width: 100%; }
 .setup-row .setup-card, .setup-row #tickets-card { margin: 0; }
+
+/* setup screen: heading and cards centred on the screen; the two cards share one height */
+.setup-stage { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
+.setup-stage:has(#new-view:not([hidden])), .setup-stage:has(#resume-view:not([hidden])) { min-height: calc(100vh - 48px); }
+.setup-stage .setup-head h1 { font-size: 46px; }
+.setup-stage .setup-head p { font-size: 18px; }
+.setup-row { width: min(1080px, 100%); display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 28px; }
+.setup-row > #tickets-card, .setup-row > #new-view {
+    width: min(500px, 100%); margin: 0; padding: 36px 38px;
+    display: flex; flex-direction: column; justify-content: center; gap: 16px;
+}
+.setup-row > #tickets-card[hidden], .setup-row > #new-view[hidden] { display: none !important; }
+.setup-row > .setup-card h2 { margin: 0; font-size: 28px; }
+.setup-row > .setup-card label { font-size: 15px; }
+.setup-row > .setup-card input { font-size: 18px; padding: 15px 16px; }
+.setup-row > .setup-card .btn.big { padding: 18px; font-size: 19px; }
+#unassigned-count { margin: 0; font-size: 18px; color: #00ffd1; }
+.spare-tag b { color: #fff; margin-left: 4px; }
+
+/* lobby, before the QR is enlarged: the QR is sized so the name, label and code all fit the card */
+.lobby:not(.qr-expanded) .join { gap: 8px; }
+.lobby:not(.qr-expanded) .join .qr-box { width: min(100%, max(150px, calc(100vh - 560px))); }
+
+/* the setup block only takes room while it is on screen; the lobby sits right under the title */
+.setup-stage { flex: none; }
+.setup-stage:has(#new-view:not([hidden])), .setup-stage:has(#resume-view:not([hidden])) { flex: 1; }
+.spare-tag { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.spare-tag b { margin: 0; }
+
+/* countdown: the title is hidden while counting, and the digits sit at the exact centre of the screen */
+body.counting #title, body.counting .setup-head h1 { visibility: hidden; }
+#countdown { display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; }
+#count-text { margin: 0; padding: 0; letter-spacing: 0; display: block; line-height: 1; text-align: center; }
+
+/* pre-game and in-game player rows: name and tickets on the right of the photo, buttons on their own line */
+.player { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px 12px; }
+.player .who { overflow: visible; min-width: 0; }
+.player .who b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.player .chips { flex-wrap: wrap; overflow: visible; margin-top: 6px; }
+.player .chips .chip { flex: none; white-space: nowrap; }
+.player .acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-left: 0; }
+
+/* ===== prizes: one tile per prize; the whole tile lights up when chosen ===== */
+.prize-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; align-content: start; }
+.prize-tile {
+    appearance: none; width: 100%; min-height: 66px; padding: 12px 14px; margin: 0;
+    display: flex; flex-direction: column; justify-content: center; gap: 4px; text-align: left;
+    font: 700 14px/1.25 system-ui, "Segoe UI", Arial, sans-serif; color: #b9bee8;
+    background: rgba(18, 22, 64, .75); border: 1px solid rgba(139, 92, 255, .22); border-radius: 14px;
+    cursor: pointer; transition: transform .15s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease, color .2s;
+}
+.prize-tile:hover { transform: translateY(-1px); border-color: rgba(139, 92, 255, .8); color: #fff; }
+.prize-tile:active { transform: scale(.98); }
+.prize-tile:focus-visible { outline: 3px solid #00ffd1; outline-offset: 2px; }
+.prize-tile.on {
+    color: #fff; border-color: transparent;
+    background: linear-gradient(135deg, #5b21d9, #b10fc4);
+    box-shadow: 0 10px 26px rgba(139, 92, 255, .35), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.prize-tile.won {
+    color: #1b1000; background: linear-gradient(135deg, #ffd54a, #ff9f1a);
+    box-shadow: 0 10px 26px rgba(255, 180, 40, .35), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+.prize-tile .pt-detail { font-size: 12px; font-weight: 600; opacity: .92; line-height: 1.3; overflow-wrap: anywhere; }
+.prize-panel .prize-grid { grid-template-columns: 1fr 1fr; }
+
+/* ===== in-game menu (page 2): the same glass look as the lobby ===== */
+#admin-page { background: radial-gradient(circle at 50% -10%, #241a7a 0, #0b0a3a 40%, #010332 80%); }
+#admin-page .bar { padding: 14px 18px; border-radius: 20px; background: linear-gradient(180deg, rgba(43, 47, 120, .6), rgba(14, 17, 55, .85)); border: 1px solid rgba(139, 92, 255, .28); box-shadow: 0 14px 40px rgba(0, 0, 0, .35); }
+#admin-page .bar h2 { margin: 0; font-size: 22px; font-weight: 900; background: linear-gradient(90deg, #ffd54a, #ff7ad9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#admin-page .stats { gap: 8px; }
+#admin-page .stats span {
+    display: flex; flex-direction: column; gap: 2px; min-width: 88px; padding: 8px 12px;
+    font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: #9aa0d4;
+    background: rgba(255, 255, 255, .04); border: 1px solid rgba(139, 92, 255, .2); border-radius: 14px;
+}
+#admin-page .stats b { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: 0; text-transform: none; color: #fff; }
+#admin-page .panel {
+    padding: 20px; gap: 14px; border-radius: 22px;
+    background: linear-gradient(180deg, rgba(40, 44, 110, .5), rgba(12, 15, 50, .92));
+    border: 1px solid rgba(139, 92, 255, .24); box-shadow: 0 18px 44px rgba(0, 0, 0, .35);
+}
+#admin-page .panel > h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: .2px; color: #fff; }
+#admin-page .panel h3 { margin-top: 8px; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #9aa0d4; }
+#admin-page .btn { border-radius: 12px; font-weight: 800; letter-spacing: .2px; transition: transform .15s, filter .2s, box-shadow .2s; }
+#admin-page .btn.primary { box-shadow: 0 10px 24px rgba(212, 20, 212, .28); }
+#admin-page .btn.ghost { background: rgba(255, 255, 255, .05); border-color: rgba(139, 92, 255, .35); }
+#admin-page .btn:hover { transform: translateY(-1px); }
+#admin-page .btn.danger { width: 100%; background: rgba(255, 93, 115, .08); border-color: rgba(255, 93, 115, .6); }
+#admin-page .btn.danger:hover { background: rgba(255, 93, 115, .18); }
+#admin-page .check {
+    padding: 10px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;
+    background: rgba(255, 255, 255, .04); border: 1px solid rgba(139, 92, 255, .2);
+}
+#admin-page .check input { width: 18px; height: 18px; accent-color: #8b5cff; }
+#admin-history { padding: 0; margin: 0; list-style: none; line-height: 1.3; counter-reset: n; display: flex; flex-direction: column; gap: 6px; }
+#admin-history li {
+    counter-increment: n; display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    font-size: 14px; font-weight: 600; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(139, 92, 255, .15);
+}
+#admin-history li::before {
+    content: counter(n); flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 11px; font-weight: 800; color: #1b1000; background: linear-gradient(135deg, #ffd54a, #ff9f1a);
+}
+#admin-page #admin-players .player { border-bottom: 0; padding: 12px; margin-bottom: 6px; border-radius: 16px; background: rgba(255, 255, 255, .03); border: 1px solid rgba(139, 92, 255, .14); }
+#admin-page .player:hover { border-color: rgba(139, 92, 255, .4); }
+
+/* ticket count in the add-player dialog: three number pills, no radio buttons */
+.tickets-pick { border: 0; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.tickets-pick legend { grid-column: 1 / -1; padding: 0; margin-bottom: 8px; font-size: 14px; color: #a6abd6; }
+.num-pill { position: relative; display: block; cursor: pointer; }
+.num-pill input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.num-pill span {
+    display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 14px;
+    font-size: 22px; font-weight: 800; color: #fff; background: rgba(4, 6, 28, .6); border: 1px solid #3b4085;
+    transition: background .2s, box-shadow .2s, border-color .2s, transform .15s;
+}
+.num-pill:hover span { border-color: #8b5cff; }
+.num-pill:has(input:checked) span {
+    background: linear-gradient(120deg, #7a00ff, #d414d4); border-color: transparent;
+    box-shadow: 0 10px 24px rgba(212, 20, 212, .3); transform: translateY(-1px);
+}
+.num-pill:has(input:focus-visible) span { outline: 3px solid #00ffd1; outline-offset: 2px; }
+
+/* offline (printed) tickets: called songs are light green, nothing else is shown */
+.ticket .called { background: #d6f7cf; color: #14331a; }

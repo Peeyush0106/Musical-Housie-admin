@@ -27,6 +27,7 @@
 
     <!-- Setup / lobby / resume screen -->
     <div id="pre-game-elts" class="adm">
+        <div class="setup-stage">
         <div class="setup-head">
             <h1>Musical Housie</h1>
             <p id="setup-status">Connecting to the game…</p>
@@ -56,6 +57,8 @@
         </section>
         </div>
 
+        </div>
+
         <div id="lobby-view" class="lobby" hidden>
             <section class="panel join" id="join-card">
                 <h2 id="lobby-name"></h2>
@@ -73,6 +76,7 @@
             <section class="panel">
                 <div class="row between">
                     <h2>Players <span class="count" id="lobby-player-count"></span></h2>
+                    <span class="tag spare-tag">Tickets left <b id="lobby-spare"></b></span>
                     <button id="lobby-add-player" class="btn ghost small">+ Add Offline Player</button>
                 </div>
                 <div class="scroll" id="lobby-players"></div>
@@ -170,7 +174,7 @@
                     <span>Code <b id="stat-code"></b></span>
                     <span>Players <b id="stat-players"></b></span>
                     <span>Tickets <b id="stat-tickets"></b></span>
-                    <span>Spare <b id="stat-spare"></b></span>
+                    <span>Tickets left <b id="stat-spare"></b></span>
                     <span>Songs played <b id="stat-played"></b></span>
                 </div>
                 <button id="scroll-up" class="btn primary" aria-label="Back to the game" title="Back to the game">↑ Back to game</button>
@@ -185,7 +189,7 @@
                 </section>
                 <section class="panel">
                     <h2>Prizes and winners</h2>
-                    <div class="scroll" id="admin-prizes"></div>
+                    <div class="scroll prize-grid" id="admin-prizes"></div>
                 </section>
                 <section class="panel">
                     <h2>Playback</h2>
@@ -215,11 +219,6 @@
 
     <dialog id="ticket-dialog" class="adm">
         <h2 id="ticket-owner"></h2>
-        <p class="legend">
-            <span class="sw correct"></span> marked and called
-            <span class="sw wrong"></span> marked, not called yet
-            <span class="sw missed"></span> called, not marked
-        </p>
         <div id="ticket-list"></div>
         <form method="dialog"><button class="btn primary">Close</button></form>
     </dialog>
@@ -232,9 +231,9 @@
             <input id="add-name" type="text" maxlength="24" autocomplete="off">
             <fieldset class="tickets-pick">
                 <legend>Number of tickets</legend>
-                <label><input type="radio" name="add-count" value="1" checked> 1</label>
-                <label><input type="radio" name="add-count" value="2"> 2</label>
-                <label><input type="radio" name="add-count" value="3"> 3</label>
+                <label class="num-pill"><input type="radio" name="add-count" value="1" checked><span>1</span></label>
+                <label class="num-pill"><input type="radio" name="add-count" value="2"><span>2</span></label>
+                <label class="num-pill"><input type="radio" name="add-count" value="3"><span>3</span></label>
             </fieldset>
             <div class="row">
                 <button id="add-submit" class="btn primary">Register player</button>
