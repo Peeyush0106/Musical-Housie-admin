@@ -1,0 +1,114 @@
+/* Only new elements are styled here; the playing screen keeps its own CSS. */
+
+/* one screen at a time, moved by the arrow buttons */
+html { overflow: hidden; scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+
+/* ---------- QR card on the playing screen ---------- */
+#qr-card {
+    width: 280px;
+    margin: 0 auto;
+    padding: 10px;
+    border: solid white 3px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #001533 0%, #7a00ff 50%, #ff00ff 100%);
+    box-sizing: content-box;
+    text-align: center;
+}
+#game-qr { width: 180px; height: 180px; margin: 0 auto; background: #fff; border-radius: 8px; overflow: hidden; }
+#game-qr svg, .qr-box svg { display: block; width: 100%; height: 100%; }
+#game-code { margin-top: 6px; color: #fff; font-size: 28px; font-weight: 800; letter-spacing: 6px; text-indent: 6px; }
+#in-game-elts:has(#animation-container:not([hidden])) #qr-card { visibility: hidden; }
+
+/* ---------- shared admin look ---------- */
+.adm { color: #eef0ff; box-sizing: border-box; font-family: system-ui, "Segoe UI", Arial, sans-serif; }
+.adm * { box-sizing: border-box; }
+.adm h2 { margin: 0; font-size: 18px; }
+.adm h3 { margin: 4px 0 0; font-size: 13px; color: #a6abd6; }
+.adm .muted { color: #a6abd6; margin: 0; }
+.adm small { display: block; color: #a6abd6; font-size: 12px; }
+.adm label { font-size: 13px; color: #c9cdf0; }
+.adm input[type="text"] {
+    width: 100%; min-width: 0; padding: 11px 12px; font-size: 15px; color: #fff;
+    background: #0b0e33; border: 1px solid #3b4085; border-radius: 10px;
+}
+.adm input[type="checkbox"] { width: 17px; height: 17px; accent-color: #8b5cff; flex: none; }
+.adm :focus-visible { outline: 2px solid #00ffd1; outline-offset: 2px; }
+
+.adm .btn { padding: 10px 16px; border: 1px solid transparent; border-radius: 10px; font-weight: 700; font-size: 14px; }
+.adm .btn.primary { background: linear-gradient(90deg, #7a00ff, #d414d4); color: #fff; }
+.adm .btn.ghost { background: #20245c; border-color: #3b4085; color: #fff; }
+.adm .btn.danger { background: transparent; border-color: #ff5d73; color: #ff8595; }
+.adm .btn:hover { filter: brightness(1.18); }
+.adm .btn:disabled { opacity: .5; cursor: wait; }
+.adm .btn.big { font-size: 18px; padding: 14px; }
+.adm .btn.small { padding: 6px 10px; font-size: 12px; }
+
+.panel {
+    display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0;
+    padding: 18px; background: #151945; border: 1px solid #2b3074; border-radius: 16px;
+}
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3b4085 transparent; }
+.count { display: inline-block; min-width: 26px; padding: 1px 8px; margin-left: 6px; border-radius: 20px; background: #7a00ff; font-size: 13px; text-align: center; }
+
+.player { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #2b3074; }
+.player .who { flex: 1; min-width: 0; overflow: hidden; }
+.player .who b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover; background: #7a00ff; display: grid; place-items: center; font-weight: 800; }
+
+.adm .prize { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 14px; color: #fff; }
+.prize-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; align-content: start; }
+.prize-grid .prize { padding: 10px; border: 1px solid #2b3074; border-radius: 10px; }
+.prize:has(:checked) { border-color: #8b5cff; background: #221f62; }
+.prize-row { padding: 9px 6px; border-bottom: 1px solid #2b3074; border-radius: 6px; }
+.adm .prize-row p { margin: 4px 0 0 27px; font-size: 13px; }
+.winner { color: #ffd54a; font-weight: 700; }
+
+/* ---------- setup screen ---------- */
+#pre-game-elts {
+    position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center;
+    gap: 20px; padding: 24px; overflow: auto; background: radial-gradient(circle at 50% 0, #1b1262, #010332 65%);
+}
+.adm[hidden], .adm [hidden] { display: none !important; }
+.setup-head { text-align: center; }
+.setup-head h1 { margin: 0; font-size: 36px; color: #ffd54a; }
+.setup-head p { margin: 4px 0 0; color: #00ffd1; }
+.setup-card { width: min(420px, 100%); margin: auto 0; }
+.lobby { flex: 1; min-height: 420px; width: min(1200px, 100%); display: grid; grid-template-columns: 1fr 1.3fr 1.2fr; gap: 16px; }
+.join { align-items: center; text-align: center; justify-content: center; }
+.qr-box { width: min(100%, 300px, 42vh); aspect-ratio: 1; background: #fff; border-radius: 14px; overflow: hidden; }
+.code { font-size: 46px; letter-spacing: 8px; text-indent: 8px; }
+.link { word-break: break-all; }
+
+/* ---------- arrows and controls page ---------- */
+.adm.arrow {
+    position: absolute; top: calc(100vh - 46px); right: 8px; width: 38px; height: 38px; padding: 0;
+    border-radius: 50%; border: 2px solid #fff; background: #7a00ff; color: #fff; font-size: 20px; z-index: 5;
+}
+#admin-page {
+    position: absolute; top: 100vh; left: 0; width: 100%; height: 100vh;
+    display: flex; flex-direction: column; gap: 14px; padding: 18px; background: #070a2b; z-index: 10;
+}
+.bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px; }
+.stats span { padding: 7px 12px; border-radius: 20px; background: #151945; font-size: 13px; color: #a6abd6; }
+.stats b { color: #fff; margin-left: 4px; }
+.columns { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 14px; }
+.row { display: flex; gap: 8px; }
+.row > .btn { flex: none; }
+.check { display: flex; align-items: center; gap: 8px; }
+#admin-history { margin: 0; padding-left: 34px; line-height: 1.8; min-height: 60px; }
+
+#ticket-dialog { width: min(1000px, 94vw); border: 1px solid #3b4085; border-radius: 16px; background: #151945; padding: 20px; }
+#ticket-dialog::backdrop { background: rgba(0, 0, 0, .7); }
+.ticket { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 3px; margin: 14px 0; }
+.ticket div { min-height: 56px; display: grid; place-items: center; padding: 3px; text-align: center; font-size: 11px; overflow-wrap: anywhere; background: #fff; color: #111; border-radius: 5px; }
+.ticket .blank { background: #2b3074; }
+.ticket .hit { background: #58f644; color: #c00; font-weight: 800; }
+
+@media (max-width: 850px) {
+    .lobby { grid-template-columns: 1fr; }
+    .lobby .panel { max-height: none; min-height: 320px; }
+    .columns { grid-template-columns: 1fr; overflow-y: auto; }
+    .columns .panel { min-height: 360px; }
+}

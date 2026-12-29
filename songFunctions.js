@@ -1,5 +1,9 @@
 var rigidSongOrder, rigidCurrentSongIndex;
 
+// Song grid size: 9 columns wide x 10 rows high = 90 songs
+const GRID_COLUMNS = 9;
+const GRID_ROWS = 10;
+
 function chooseSongOrder() {
 	var songOrder = [];
 
@@ -12,11 +16,6 @@ function chooseSongOrder() {
 	rigidCurrentSongIndex = -1;
 	console.log(songOrder);
 	return songOrder;
-	// x = 0;
-	// while (x < songs.length) {
-	//     songOrder.push(x);
-	//     x++;
-	// }
 }
 
 function updateSongList(GameData) {
@@ -26,7 +25,9 @@ function updateSongList(GameData) {
 		// Catalogue comes from /Songs, independently of this game.
 		songOrder = rigidSongOrder.slice(rigidCurrentSongIndex + 1);
 		songHistory = rigidSongOrder.slice(0, rigidCurrentSongIndex + 1);
-		songs.forEach((song) => { song.done = false; });
+		songs.forEach((song) => {
+			song.done = false;
+		});
 		songHistory.forEach((songIndex) => {
 			if (songs[songIndex]) songs[songIndex].done = true;
 		});
@@ -49,37 +50,70 @@ function updateSongList(GameData) {
 		}
 	}
 
-	var maxSongsPerList = songs.length / 4;
-
-	for (var n = 1; n < 5; n++) {
-		const songList = document.getElementById("song-list-" + n);
-		songList.innerHTML = "";
-
-		var startingIndex = maxSongsPerList * (n - 1);
-		var nextIndex = startingIndex + maxSongsPerList;
-
-		for (var i = startingIndex; i < nextIndex; i++) {
-			var song = songs[i];
-
-			const songElt = document.createElement("li");
-			songElt.innerText =
-				song.name.length < 33 ? song.name : song.name.slice(0, 30) + "...";
-			songElt.className = "song-list-item";
-			songElt.songIndex = i;
-
-			if (song.done) {
-				songElt.style.backgroundColor = "#58f644ff";
-				songElt.style.color = "#ff0000ff";
-				// songElt.style.backgroundColor = "#109210ff";
-				// songElt.style.color = "yellow";
-			}
-
-			songList.appendChild(songElt);
-		}
-	}
+	renderSongGrid();
 	document.getElementById("in-game-elts").hidden = false;
 	document.getElementById("pre-game-elts").hidden = true;
+	fitSongGrid();
 }
+
+// Songs fill the grid top to bottom, then left to right
+function renderSongGrid() {
+	const grid = document.getElementById("song-list-div");
+	grid.style.gridTemplateColumns = `repeat(${GRID_COLUMNS}, minmax(0, 1fr))`;
+	grid.style.gridTemplateRows = `repeat(${GRID_ROWS}, minmax(0, 1fr))`;
+	grid.innerHTML = "";
+
+	songs.slice(0, GRID_COLUMNS * GRID_ROWS).forEach((song, i) => {
+		const cell = document.createElement("div");
+		cell.className = song.done ? "song-list-item done" : "song-list-item";
+		cell.songIndex = i;
+		cell.title = song.name;
+
+		const label = document.createElement("span");
+		label.textContent = song.name;
+		cell.appendChild(label);
+		grid.appendChild(cell);
+	});
+}
+
+// Make the grid fill the screen height, then find the largest font size
+// at which every song name fits inside its cell.
+function fitSongGrid() {
+	const grid = document.getElementById("song-list-div");
+	// nothing to measure while hidden (e.g. during the new song animation)
+	if (!grid || !grid.clientWidth) return;
+
+	const top = grid.getBoundingClientRect().top + window.scrollY;
+	grid.style.height = Math.max(300, window.innerHeight - top - 8) + "px";
+
+	const cells = Array.from(grid.children);
+	const allFit = () =>
+		cells.every((cell) => {
+			const label = cell.firstChild;
+			return (
+				label.scrollWidth <= label.clientWidth &&
+				label.offsetHeight <= cell.clientHeight - 4
+			);
+		});
+
+	let low = 6;
+	let high = 80;
+	while (low < high) {
+		const mid = Math.ceil((low + high) / 2);
+		grid.style.fontSize = mid + "px";
+		if (allFit()) low = mid;
+		else high = mid - 1;
+	}
+	grid.style.fontSize = low + "px";
+}
+
+// Refit whenever the grid is shown again or its width changes
+window.addEventListener("load", function () {
+	new ResizeObserver(fitSongGrid).observe(
+		document.getElementById("song-list-div"),
+	);
+});
+window.addEventListener("resize", fitSongGrid);
 
 function playNextSong() {
 	if (songOrder.length > 0) {
@@ -100,7 +134,7 @@ function playNextSong() {
 		}
 
 		database.ref("Live_Game/").update({
-			rigidCurrentSongIndex: rigidCurrentSongIndex
+			rigidCurrentSongIndex: rigidCurrentSongIndex,
 		});
 
 		updateSongList();
@@ -121,7 +155,9 @@ function playSong(index) {
 	const songSource = selectedSong.ref;
 	const currentSongNameElt = document.getElementById("current-song-name");
 	currentSongData = selectedSong;
-	currentSongNameElt.innerText = selectedSong.name ? selectedSong.name : "None";
+	currentSongNameElt.innerText = selectedSong.name
+		? selectedSong.name
+		: "None";
 	// adjust font size to fit the title (no ellipsis)
 	try {
 		fitSongName();
@@ -152,7 +188,6 @@ function fitSongName() {
 	while (el.scrollWidth > el.clientWidth && size > minSize) {
 		size -= 1;
 		el.style.fontSize = size + "px";
-		// safety: break if loop would be too long
 	}
 
 	// if still doesn't fit single line, allow wrapping and pick a size based on length
@@ -183,7 +218,9 @@ function updateRecentList() {
 		const songIndex = songHistory[i];
 		const songName = songs[songIndex].name;
 		console.log(songHistory, i);
-		var li = document.getElementById("recent-song-" + (songHistory.length - i));
+		var li = document.getElementById(
+			"recent-song-" + (songHistory.length - i),
+		);
 		li.innerText = songName;
 	}
 }
@@ -275,7 +312,11 @@ function initAudioControls() {
 		const x = Math.max(rect.left, Math.min(rect.right, clientX));
 		const left = x - rect.left;
 		tooltip.style.left = left + "px";
-		if (audioPlayer && audioPlayer.duration && isFinite(audioPlayer.duration)) {
+		if (
+			audioPlayer &&
+			audioPlayer.duration &&
+			isFinite(audioPlayer.duration)
+		) {
 			const t = Math.round(pct * audioPlayer.duration);
 			tooltip.innerText = formatTime(t);
 		} else {
@@ -290,7 +331,11 @@ function initAudioControls() {
 		isSeeking = true;
 		container.classList.add("dragging", "seeking");
 		const pct = pctFromEvent(e);
-		if (audioPlayer && audioPlayer.duration && isFinite(audioPlayer.duration)) {
+		if (
+			audioPlayer &&
+			audioPlayer.duration &&
+			isFinite(audioPlayer.duration)
+		) {
 			audioPlayer.currentTime = pct * audioPlayer.duration;
 		}
 		updateVisuals(pct);
@@ -327,7 +372,7 @@ function initAudioControls() {
 		try {
 			container.releasePointerCapture &&
 				container.releasePointerCapture(e.pointerId);
-		} catch (err) { }
+		} catch (err) {}
 		isSeeking = false;
 		tooltip.classList.remove("visible");
 		tooltip.setAttribute("aria-hidden", "true");
@@ -337,7 +382,10 @@ function initAudioControls() {
 		if (!audioPlayer) return;
 		const step = 5; // seconds
 		if (e.key === "ArrowLeft") {
-			audioPlayer.currentTime = Math.max(0, audioPlayer.currentTime - step);
+			audioPlayer.currentTime = Math.max(
+				0,
+				audioPlayer.currentTime - step,
+			);
 			container.classList.add("seeking");
 			setTimeout(() => container.classList.remove("seeking"), 220);
 			e.preventDefault();

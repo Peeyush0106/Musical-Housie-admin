@@ -1,0 +1,42 @@
+/* 9 x 10 song grid, to the left of the player panel */
+#song-list-div {
+    display: grid;
+    grid-auto-flow: column;
+    gap: 4px;
+    width: calc(75% - 8px);
+    box-sizing: border-box;
+    color: aqua;
+    font-weight: bold;
+    line-height: 1.1;
+}
+
+/* display:grid would otherwise override the hidden attribute used by the animation */
+#song-list-div[hidden] {
+    display: none;
+}
+
+#song-list-div .song-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0 3px;
+    overflow: hidden;
+    text-align: center;
+    transition: background-color 0.25s; /* "all" would animate font-size and break the fitting */
+}
+
+#song-list-div .song-list-item span {
+    width: 100%;
+}
+
+#song-list-div .song-list-item:hover {
+    transform: none;
+}
+
+#song-list-div .song-list-item.done {
+    background-color: #58f644;
+    color: #ff0000;
+}

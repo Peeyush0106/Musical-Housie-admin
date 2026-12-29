@@ -10,10 +10,13 @@
     <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-database.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.6.8/firebase-analytics.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="audio-styles.css">
     <link rel="stylesheet" href="recent-list-styles.css">
+    <link rel="stylesheet" href="grid.css">
+    <link rel="stylesheet" href="admin.css">
 
 </head>
 
@@ -22,11 +25,46 @@
         <h1 id="title">🎵 Musical Housie 🎵</h1>
     </div>
 
-    <div id="pre-game-elts">
-        <button id="create-game-button" class="pre-game-btn" onclick="startGame()" hidden>Create a Game Thread</button>
-        <button id="load-game-button" class="pre-game-btn" onclick="startGame()" hidden>
-            << Resume Game>>
-        </button>
+    <!-- Setup / lobby / resume screen -->
+    <div id="pre-game-elts" class="adm">
+        <div class="setup-head">
+            <h1>Musical Housie</h1>
+            <p id="setup-status">Connecting to the game…</p>
+        </div>
+
+        <section id="resume-view" class="panel setup-card" hidden>
+            <h2>A game is already live</h2>
+            <p id="resume-text" class="muted"></p>
+            <button id="load-game-button" class="btn primary big">Resume game</button>
+            <button id="discard-game-button" class="btn ghost">Discard and set up a new one</button>
+        </section>
+
+        <section id="new-view" class="panel setup-card" hidden>
+            <h2>New game</h2>
+            <label for="player-url">Player website address</label>
+            <input id="player-url" type="text" value="192.168.0.99:5501" spellcheck="false">
+            <button id="create-game-button" class="btn primary big">Generate game</button>
+        </section>
+
+        <div id="lobby-view" class="lobby" hidden>
+            <section class="panel join">
+                <h2>Scan to join</h2>
+                <div class="qr-box" id="lobby-qr"></div>
+                <span class="muted">Game code</span>
+                <strong class="code" id="lobby-code"></strong>
+                <small class="muted link" id="lobby-link"></small>
+            </section>
+            <section class="panel">
+                <h2>Prizes <span class="count" id="lobby-prize-count"></span></h2>
+                <div class="scroll prize-grid" id="lobby-prizes"></div>
+            </section>
+            <section class="panel">
+                <h2>Players <span class="count" id="lobby-player-count"></span></h2>
+                <div class="scroll" id="lobby-players"></div>
+                <button id="start-game-button" class="btn primary big">Start game</button>
+                <button id="cancel-game-button" class="btn ghost">Cancel game</button>
+            </section>
+        </div>
     </div>
 
     <div id="in-game-elts" hidden>
@@ -94,12 +132,9 @@
                     </tr>
                     <tr>
                         <td>
-                            <div id="players">
-                                <div id="players-dropdown" class="players-dropdown">
-                                    <button id="players-toggle" class="players-btn" onclick="togglePlayersList()">👥
-                                        Players</button>
-                                    <ul id="players-list" class="players-list" hidden></ul>
-                                </div>
+                            <div id="qr-card">
+                                <div id="game-qr"></div>
+                                <div id="game-code"></div>
                             </div>
                         </td>
                     </tr>
@@ -107,27 +142,57 @@
             </table>
         </div>
 
-        <div id="song-list-div">
-            <table cellspacing="10" cellpadding="0">
-                <tbody>
-                    <tr>
-                        <td class="song-list-container">
-                            <ol id="song-list-1" class="song-list"> </ol>
-                        </td>
-                        <td class="song-list-container">
-                            <ol id="song-list-2" class="song-list"> </ol>
-                        </td>
-                        <td class="song-list-container">
-                            <ol id="song-list-3" class="song-list"> </ol>
-                        </td>
-                        <td class="song-list-container">
-                            <ol id="song-list-4" class="song-list"> </ol>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+        <div id="song-list-div"></div>
+
+        <button id="scroll-down" class="adm arrow" aria-label="Show admin controls" title="Admin controls">↓</button>
+
+        <!-- Page 2: admin controls -->
+        <div id="admin-page" class="adm" inert>
+            <header class="bar">
+                <h2>Game controls</h2>
+                <div class="stats">
+                    <span>Code <b id="stat-code"></b></span>
+                    <span>Players <b id="stat-players"></b></span>
+                    <span>Tickets <b id="stat-tickets"></b></span>
+                    <span>Songs played <b id="stat-played"></b></span>
+                </div>
+                <button id="scroll-up" class="btn primary" aria-label="Back to the game" title="Back to the game">↑ Back to game</button>
+            </header>
+            <div class="columns">
+                <section class="panel">
+                    <h2>Players</h2>
+                    <button id="ticket-all-button" class="btn ghost">+1 ticket for everyone</button>
+                    <div class="scroll" id="admin-players"></div>
+                </section>
+                <section class="panel">
+                    <h2>Prizes and winners</h2>
+                    <div class="scroll" id="admin-prizes"></div>
+                </section>
+                <section class="panel">
+                    <h2>Playback</h2>
+                    <div class="row">
+                        <button id="admin-next" class="btn primary">Roll next</button>
+                        <button id="admin-play" class="btn ghost">Play / pause</button>
+                    </div>
+                    <label class="check"><input type="checkbox" id="anim-toggle" checked> New song flashing</label>
+                    <label for="admin-url">Player website address</label>
+                    <div class="row">
+                        <input id="admin-url" type="text" spellcheck="false">
+                        <button id="url-save" class="btn ghost">Update QR</button>
+                    </div>
+                    <h3>Called songs, newest first</h3>
+                    <ol class="scroll" id="admin-history" reversed></ol>
+                    <button id="end-game-button" class="btn danger">End game</button>
+                </section>
+            </div>
         </div>
     </div>
+
+    <dialog id="ticket-dialog" class="adm">
+        <h2 id="ticket-owner"></h2>
+        <div id="ticket-list"></div>
+        <form method="dialog"><button class="btn primary">Close</button></form>
+    </dialog>
 
     <div id="popup" class="popup">Hello! I'm a pop-up!</div>
 
@@ -146,12 +211,13 @@
         var database = firebase.database();
         var auth = firebase.auth();
     </script>
-</body>
 
-<script src="songs.js"></script>
-<script src="anim.js"></script>
-<script src="songFunctions.js"></script>
-<script src="cloudFunctions.js"></script>
-<script src="sketch.js"></script>
+    <script src="songs.js"></script>
+    <script src="anim.js"></script>
+    <script src="songFunctions.js"></script>
+    <script src="cloudFunctions.js"></script>
+    <script src="tickets.js"></script>
+    <script src="sketch.js"></script>
+</body>
 
 </html>
