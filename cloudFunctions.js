@@ -14,7 +14,7 @@ function loadSongCatalogue() {
 
         if (!loadedSongs.length) throw new Error("The /Songs catalogue could not be read.");
 
-        songs = loadedSongs.map((song, index) => ({
+        songs = loadedSongs.slice(0, 60).map((song, index) => ({
             name: song.name,
             ref: song.ref,
             index: Number.isInteger(song.index) ? song.index : index,

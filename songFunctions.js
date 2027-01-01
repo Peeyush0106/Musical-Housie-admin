@@ -1,7 +1,7 @@
 var rigidSongOrder, rigidCurrentSongIndex;
 
-// Song grid size: 9 columns wide x 10 rows high = 90 songs
-const GRID_COLUMNS = 9;
+// Song grid size: 6 columns wide x 10 rows high = 60 songs
+const GRID_COLUMNS = 6;
 const GRID_ROWS = 10;
 
 function chooseSongOrder() {
@@ -60,7 +60,7 @@ function updateSongList(GameData) {
 function renderSongGrid() {
 	const grid = document.getElementById("song-list-div");
 	grid.style.gridTemplateColumns = `repeat(${GRID_COLUMNS}, minmax(0, 1fr))`;
-	grid.style.gridTemplateRows = `repeat(${GRID_ROWS}, minmax(0, 1fr))`;
+	grid.style.gridTemplateRows = `repeat(${Math.ceil(songs.length / GRID_COLUMNS)}, minmax(0, 1fr))`;
 	grid.innerHTML = "";
 
 	songs.slice(0, GRID_COLUMNS * GRID_ROWS).forEach((song, i) => {
@@ -72,6 +72,9 @@ function renderSongGrid() {
 		const label = document.createElement("span");
 		label.textContent = song.name;
 		cell.appendChild(label);
+		const col = Math.ceil(((i + 1) * GRID_COLUMNS) / songs.length) - 1;
+		cell.style.gridColumn = col + 1;
+		cell.style.gridRow = i - Math.floor((col * songs.length) / GRID_COLUMNS) + 1;
 		grid.appendChild(cell);
 	});
 }
