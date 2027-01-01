@@ -2,10 +2,23 @@
 let catalogueLoaded = false;
 let connectionListenerAttached = false;
 
+// /Songs is missing: upload the list bundled in songs.js (read before it is replaced below)
+function seedSongsFromFile() {
+    const bundled = songs.map((song, index) => ({
+        name: song.name,
+        ref: song.ref,
+        index: Number.isInteger(song.index) ? song.index : index
+    }));
+    if (!bundled.length) throw new Error("songs.js has no songs to upload.");
+    return database.ref("Songs").set(bundled).then(() => {
+        console.log(`Uploaded ${bundled.length} songs from songs.js to /Songs.`);
+    });
+}
+
 function loadSongCatalogue() {
     return database.ref("Songs").once("value").then((snapshot) => {
         if (!snapshot.exists()) {
-            throw new Error("The /Songs catalogue is empty. Upload songs before starting the app.");
+            return seedSongsFromFile().then(() => database.ref("Songs").once("value"));
         }
         const value = snapshot.val();
         const loadedSongs = Array.isArray(value)
