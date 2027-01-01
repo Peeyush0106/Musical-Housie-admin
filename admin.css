@@ -423,7 +423,70 @@ body.counting #title, body.counting .setup-head h1 { visibility: hidden; }
 #admin-history li::before { content: attr(data-n); }
 
 /* ---------- pending-tint: a prize waiting for a decision ---------- */
+
 .prize-tile.pending:not(.won) {
-    color: #fff3a3;
-    border-color: rgba(255, 240, 140, .55);
+    color: #000;
+    background: #c8f7bd;
+    border-color: #6fe05a;
+}
+
+/* player list: a ticket that has won a prize other than Laddu is out of play, shown green */
+.adm .btn.chip.out { background: #2e9e4a; border-color: #58f644; color: #fff; }
+
+/* log notices: bright yellow so they stand out */
+#admin-log .log-notice-tickets, #admin-log .log-notice-prizes { color: #ffff00; font-weight: 800; }
+
+/* three equal columns */
+@media (min-width: 851px) {
+    #admin-page .columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+#admin-log.hide-could .log-could { display: none; }
+
+/* ---------- finale ---------- */
+#finale {
+    position: fixed; inset: 0; z-index: 5000; overflow: auto; display: flex; padding: 3vh 3vw;
+    text-align: center; background: radial-gradient(circle at 50% 30%, #3a1b9e, #0b0a3a 50%, #010332);
+}
+#confetti-canvas { position: fixed; inset: 0; }
+.finale-stage { margin: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4vh; animation: finale-in .8s cubic-bezier(.2, .8, .2, 1) both; }
+.finale-title { margin: 0; font-size: clamp(44px, 9vw, 130px); font-weight: 900; color: #ffd54a; text-shadow: 0 0 40px #d414d4; }
+.finale-winners { display: flex; flex-wrap: wrap; justify-content: center; gap: 4vw; }
+.finale-person { display: flex; flex-direction: column; align-items: center; gap: 1.5vh; font-size: clamp(26px, 4vw, 56px); font-weight: 800; animation: finale-pop 1s .3s cubic-bezier(.2, 1.4, .4, 1) both; }
+#finale .avatar { width: min(34vh, 40vw); height: min(34vh, 40vw); font-size: 15vh; border: 6px solid #fff; box-shadow: 0 0 60px #ff00ff; }
+.finale-person small { font-size: .45em; }
+.podium { display: flex; justify-content: center; align-items: flex-end; gap: 1vw; width: min(1100px, 100%); }
+.step { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2vh; }
+.step .finale-person { font-size: clamp(18px, 2.4vw, 34px); overflow-wrap: anywhere; }
+#finale .step .avatar { width: min(14vh, 20vw); height: min(14vh, 20vw); font-size: 6vh; border-width: 4px; }
+.block { width: 100%; display: grid; place-items: center; border-radius: 16px 16px 0 0; font-size: 8vh; font-weight: 900; color: #1b1000; }
+.place1 .block { height: 30vh; background: linear-gradient(#ffd54a, #ff9f1a); }
+.place2 .block { height: 21vh; background: linear-gradient(#eef1f8, #9aa3b8); }
+.place3 .block { height: 13vh; color: #fff; background: linear-gradient(#8a4b22, #4a230d); }
+@keyframes finale-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes finale-pop { from { opacity: 0; transform: translateY(60px) scale(.3); } to { opacity: 1; transform: none; } }
+
+/* ---------- finale: everything fits one screen ---------- */
+#finale { scrollbar-width: none; }
+#finale::-webkit-scrollbar { display: none; }
+#finale .finale-stage { min-width: 0; }
+
+#finale .finale-winners { gap: 3vh 3vw; width: 100%; }
+#finale .finale-winners .finale-person {
+    gap: 1vh; max-width: calc(var(--s) * 1.3); overflow-wrap: anywhere;
+    font-size: max(12px, calc(var(--s) * .17));
+}
+#finale .finale-winners .avatar {
+    width: min(var(--s), 40vw); height: min(var(--s), 40vw);
+    font-size: calc(var(--s) * .45); border-width: 3px;
+}
+
+#finale .step .finale-person { font-size: max(11px, calc(var(--s) * .2)); gap: .6vh; }
+#finale .step .avatar { width: min(var(--s), 20vw); height: min(var(--s), 20vw); font-size: calc(var(--s) * .43); }
+
+/* podium: a full screen of its own, the finish button waits below it */
+#finale .finale-stage.has-finish { margin: 0 auto; gap: 8vh; }
+.podium-screen {
+    width: 100%; min-height: 94vh; flex: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh;
 }

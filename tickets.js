@@ -12,6 +12,19 @@ function shuffled(list) {
     return a;
 }
 
+// Each third of the ticket (3 columns x 3 rows) holds exactly 5 songs, and each row holds 5 too.
+// Every 3x3 pattern with 5 songs, worked out once.
+const THIRD_PATTERNS = (() => {
+    const out = [];
+    for (let m = 0; m < 512; m++) {
+        const bit = (i) => (m >> i) & 1;
+        let n = 0;
+        for (let i = 0; i < 9; i++) n += bit(i);
+        if (n === 5) out.push([0, 1, 2, 3, 4, 5, 6, 7, 8].map(bit));
+    }
+    return out;
+})();
+
 function makeTicket(songCount) {
     const total = Math.min(songCount, 90);
     if (total < 27) throw new Error("At least 27 songs are needed to make tickets.");
@@ -21,31 +34,25 @@ function makeTicket(songCount) {
         return Array.from({ length: to - from }, (_, i) => from + i);
     });
 
-    // every column gets 1 to 3 songs, 15 in all
-    const counts = Array(9).fill(1);
-    let extra = 6;
-    while (extra > 0) {
-        const c = Math.floor(Math.random() * 9);
-        if (counts[c] < 3) { counts[c]++; extra--; }
+    // pick a pattern for each third until every row holds exactly 5 songs
+    let thirds = null;
+    for (let tries = 0; tries < 100000 && !thirds; tries++) {
+        const picks = [0, 1, 2].map(() => THIRD_PATTERNS[Math.floor(Math.random() * THIRD_PATTERNS.length)]);
+        const rowTotals = [0, 1, 2].map((r) =>
+            picks.reduce((sum, p) => sum + p[r * 3] + p[r * 3 + 1] + p[r * 3 + 2], 0));
+        if (rowTotals.every((t) => t === 5)) thirds = picks;
     }
+    if (!thirds) throw new Error("Could not lay out a ticket.");
 
-    // place them so that each row holds exactly 5 (fullest columns first,
-    // always into the emptiest rows)
     const cells = Array(27).fill(-1);
-    const space = [5, 5, 5];
-    shuffled([...Array(9).keys()])
-        .sort((a, b) => counts[b] - counts[a])
-        .forEach((c) => {
-            const rows = shuffled([0, 1, 2])
-                .sort((a, b) => space[b] - space[a])
-                .slice(0, counts[c])
-                .sort();
-            const picks = shuffled(pools[c]).slice(0, counts[c]).sort((a, b) => a - b);
-            rows.forEach((r, i) => {
-                cells[r * 9 + c] = picks[i];
-                space[r]--;
-            });
-        });
+    thirds.forEach((pattern, g) => {
+        for (let c = 0; c < 3; c++) {
+            const col = g * 3 + c;
+            const rows = [0, 1, 2].filter((r) => pattern[r * 3 + c]);
+            const picks = shuffled(pools[col]).slice(0, rows.length).sort((a, b) => a - b);
+            rows.forEach((r, i) => (cells[r * 9 + col] = picks[i]));
+        }
+    });
     return cells;
 }
 
@@ -58,19 +65,19 @@ const complete = (need) => (t, called) => need(t).every((n) => called.has(n));
 const atLeast = (need, howMany) => (t, called) => need(t).filter((n) => called.has(n)).length >= howMany;
 
 const PRIZES = [
-    { id: "early5", name: "Early Five", hint: "Any 5 songs", won: atLeast(allSongs, 5) },
+    { id: "early5", name: "Early 5", hint: "Any 5 songs", won: atLeast(allSongs, 5) },
     { id: "laddu", name: "Laddu", hint: "Central song of the 2nd line", won: complete((t) => [laddu(t)]) },
     { id: "corners", name: "Corners", hint: "Ends of the top and bottom rows", won: complete(corners) },
     { id: "star", name: "Star", hint: "4 corners and the laddu", won: complete((t) => [...corners(t), laddu(t)]) },
-    { id: "king", name: "King's Corner", hint: "First song of every row", won: complete((t) => [0, 1, 2].map((r) => rowSongs(t, r)[0])) },
-    { id: "queen", name: "Queen's Corner", hint: "Last song of every row", won: complete((t) => [0, 1, 2].map((r) => rowSongs(t, r)[4])) },
     { id: "line1", name: "1st Line", hint: "Whole top row", won: complete((t) => rowSongs(t, 0)) },
     { id: "line2", name: "2nd Line", hint: "Whole middle row", won: complete((t) => rowSongs(t, 1)) },
     { id: "line3", name: "3rd Line", hint: "Whole bottom row", won: complete((t) => rowSongs(t, 2)) },
-    { id: "breakfast", name: "Breakfast", hint: "All songs in columns 1–3", won: complete((t) => colsSongs(t, 0, 2)) },
-    { id: "lunch", name: "Lunch", hint: "All songs in columns 4–6", won: complete((t) => colsSongs(t, 3, 5)) },
-    { id: "dinner", name: "Dinner", hint: "All songs in columns 7–9", won: complete((t) => colsSongs(t, 6, 8)) },
-    { id: "full", name: "Full House", hint: "All 15 songs", won: complete(allSongs) },
+    { id: "breakfast", name: "King's town", hint: "All songs in columns 1–3", won: complete((t) => colsSongs(t, 0, 2)) },
+    { id: "lunch", name: "Beech ka Bandar", hint: "All songs in columns 4–6", won: complete((t) => colsSongs(t, 3, 5)) },
+    { id: "dinner", name: "Queen's town", hint: "All songs in columns 7–9", won: complete((t) => colsSongs(t, 6, 8)) },
+    { id: "full1", name: "Full House 1", hint: "All 15 songs", won: complete(allSongs) },
+    { id: "full2", name: "Full House 2", hint: "All 15 songs", won: complete(allSongs) },
+    { id: "full3", name: "Full House 3", hint: "All 15 songs", won: complete(allSongs) },
 ];
 
 // First call at which any ticket completes the pattern, and who holds it.

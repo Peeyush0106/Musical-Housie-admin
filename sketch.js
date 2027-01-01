@@ -6,7 +6,7 @@ const MAX_TICKETS = 3;
 const MAX_GAME_NAME = 30;
 const MAX_PLAYER_NAME = 24;
 const MAX_GENERATE = 200;
-const DEFAULT_PRIZES = { line1: true, line2: true, line3: true, full: true };
+const DEFAULT_PRIZES = { line1: true, line2: true, line3: true, full1: true, full2: true, full3: true };
 // faceless default picture for players added by the admin
 const FACELESS = "data:image/svg+xml;utf8," + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
@@ -538,7 +538,7 @@ function playerRow(player) {
     const text = el("span", "who");
     const chips = el("span", "chips");
     player.tickets.forEach((t) => {
-        const chip = button(t.code, "chip", (e) => {
+        const chip = button(t.code, ticketDisabled(t) ? "chip out" : "chip", (e) => {
             e.stopPropagation();
             openTickets(player.id, t.id);
         });
@@ -620,6 +620,7 @@ function render() {
     fill("admin-players", players.map(playerRow), "No players yet.");
 
     drawPrizes(players);
+    checkNotices();
     drawLog();
 
     fill("admin-history",
@@ -636,13 +637,14 @@ function render() {
 // the log is unread from the moment it grows until the admin leaves the log page
 let readCount = null;    // how many log entries the admin has seen; set when the game loads
 const logEntries = () => Object.values((game && game.log) || {});
-const unreadCount = () => (readCount === null ? 0 : Math.max(0, logEntries().length - readCount));
+const isUnread = (e) => e.kind !== "could";
+const unreadCount = () => (readCount === null ? 0 : logEntries().slice(readCount).filter(isUnread).length);
 
-// the song playing now, as it appears at the end of a log line
-function songTag() {
+// the song playing now, shown at the start of a log line
+function songPrefix() {
     if (!rigidSongOrder || rigidCurrentSongIndex < 0) return "";
     const song = songs[rigidSongOrder[rigidCurrentSongIndex]];
-    return song ? ` at ${rigidCurrentSongIndex + 1}. ${song.name}` : "";
+    return song ? `${rigidCurrentSongIndex + 1}. ${song.name}: ` : "";
 }
 
 function prizeName(id) {
@@ -676,11 +678,11 @@ function pendingFor(players, prizeId) {
         .map((t) => ({ player: p, ticket: t })));
 }
 
-// every log line records the song it happened at
+// every log line is saved with the call it happened at
 function logWrites(updates, lines) {
     lines.forEach(({ text, kind }) => {
         const key = gameRef().child("log").push().key;
-        updates[`Live_Game/log/${key}`] = { text: text + songTag(), kind, at: serverTime() };
+        updates[`Live_Game/log/${key}`] = { text, kind, at: serverTime() };
     });
 }
 
@@ -697,8 +699,12 @@ function checkCompletions() {
         if (w && w.outcome === "claimed") prizeGiven.add(id);
     })));
     const enabled = PRIZES.filter((p) => game.prizes && game.prizes[p.id]);
+    // Full Houses are offered one at a time, in order: only the first one nobody has claimed yet
+    const nextFull = enabled.find((p) => p.id.startsWith("full") && !prizeGiven.has(p.id));
+    const open = enabled.filter((p) => !p.id.startsWith("full") || p === nextFull);
+
     playerList().forEach((player) => player.tickets.forEach((t) => {
-        enabled.forEach((prize) => {
+        open.forEach((prize) => {
             if (t.won && t.won[prize.id]) return;
             if (!prize.won(t.cells, called)) return;
             const blocked = prizeGiven.has(prize.id) || ticketDisabled(t);
@@ -706,12 +712,34 @@ function checkCompletions() {
                 call: rigidCurrentSongIndex + 1,
                 outcome: blocked ? "blocked" : "pending"
             };
-            lines.push(blocked
-                ? { text: `${player.name} could have won ${prize.name}`, kind: "could" }
-                : { text: `${player.name} completed ${prize.name}`, kind: "completed" });
+            lines.push({
+                text: `${songPrefix()}${player.name} ${blocked ? "could have won" : "completed"} ${prize.name} on Ticket #${t.code}`,
+                kind: blocked ? "could" : "completed"
+            });
         });
     }));
     if (!lines.length) return;
+    logWrites(updates, lines);
+    database.ref().update(updates).catch(fail);
+}
+
+// Writes each notice once: no playable tickets left, and every prize given out.
+// Notices are logged in bright yellow and count as unread, so Roll Next waits until they are seen.
+function checkNotices() {
+    if (!game || !game.players) return;
+    const players = playerList();
+    const tickets = players.flatMap((p) => p.tickets);
+    const seen = (kind) => logEntries().some((e) => e.kind === kind);
+    const lines = [];
+    if (tickets.length && tickets.every((t) => ticketDisabled(t)) && !seen("notice-tickets")) {
+        lines.push({ text: "All tickets have won a prize. No playable tickets left.", kind: "notice-tickets" });
+    }
+    const enabled = PRIZES.filter((p) => game.prizes && game.prizes[p.id]);
+    if (enabled.length && enabled.every((p) => claimedFor(players, p.id).length) && !seen("notice-prizes")) {
+        lines.push({ text: "All prizes have been distributed.", kind: "notice-prizes" });
+    }
+    if (!lines.length) return;
+    const updates = {};
     logWrites(updates, lines);
     database.ref().update(updates).catch(fail);
 }
@@ -728,19 +756,19 @@ function decide(ticketId, prizeId, outcome) {
         return alert(`${name} can no longer claim ${prize.name}.`);
     }
     const updates = { [`Tickets/assigned/${ticketId}/won/${prizeId}/outcome`]: outcome };
-    const lines = [{ text: `${name} ${outcome} ${prize.name}`, kind: outcome }];
+    const lines = [{ text: `${songPrefix()}${name} ${outcome} ${prize.name} on Ticket #${ticket.code}`, kind: outcome }];
     if (outcome === "claimed") {
         const after = { ...(ticket.won || {}), [prizeId]: { ...w, outcome } };
         if (ticketDisabled({ won: after })) {
-            lines.push({ text: `${name} cannot win with Ticket #${ticket.code} anymore`, kind: "info" });
+            lines.push({ text: `${songPrefix()}${name} cannot win with Ticket #${ticket.code} anymore`, kind: "info" });
             // pending prizes on this ticket at this call can no longer be claimed
             Object.entries(after).forEach(([id, x]) => {
                 if (!x || x.outcome !== "pending") return;
                 updates[`Tickets/assigned/${ticketId}/won/${id}/outcome`] = "blocked";
-                lines.push({ text: `${name} could have won ${prizeName(id)}`, kind: "could" });
+                lines.push({ text: `${songPrefix()}${name} could have won ${prizeName(id)} on Ticket #${ticket.code}`, kind: "could" });
             });
         } else {
-            lines.push({ text: `${name} can continue to play with all their tickets`, kind: "info" });
+            lines.push({ text: `${songPrefix()}${name} can continue to play with all their tickets`, kind: "info" });
         }
     }
     logWrites(updates, lines);
@@ -819,7 +847,8 @@ function drawUnread() {
     const pill = $("new-logs");
     pill.hidden = !n || onPageTwo;
     pill.textContent = n === 1 ? "New Log" : "New Logs";
-    const stop = rollBlocked();
+    const allCalled = !!game && (game.rigidCurrentSongIndex ?? -1) + 1 >= songs.length;
+    const stop = allCalled || rollBlocked();
     $("admin-next").disabled = stop;
     $("roll-next-track").disabled = stop;
 }
@@ -1051,7 +1080,7 @@ $("load-game-button").onclick = watchGame;
 $("discard-game-button").onclick = () => endGame("Discard the live game? Players will be lost and their tickets go to used.");
 $("start-game-button").onclick = startGame;
 $("cancel-game-button").onclick = () => endGame("Cancel this game?");
-$("end-game-button").onclick = () => endGame("End the game for everyone? This cannot be undone.");
+$("could-toggle").onchange = (e) => $("admin-log").classList.toggle("hide-could", !e.target.checked);
 $("lobby-add-player").onclick = openAddDialog;
 $("add-player-button").onclick = openAddDialog;
 $("add-submit").onclick = submitAdd;
